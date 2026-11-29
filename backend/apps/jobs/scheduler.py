@@ -16,6 +16,7 @@ _LAST_RUN = None
 _LAST_STATS = None
 _IS_RUNNING = False
 _LOCK = threading.Lock()
+_LAST_LINKEDIN = None
 
 # Default interval: 60 minutes (configurable via env var AUTO_SCRAPE_INTERVAL_MINUTES)
 INTERVAL_MINUTES = int(os.environ.get("AUTO_SCRAPE_INTERVAL_MINUTES", "60"))
@@ -49,11 +50,7 @@ def _worker_loop():
             boards = import_all()
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
-            # LinkedIn's terms forbid scraping — the old guest scraper only runs if someone turns it on deliberately.
-            if os.environ.get("ENABLE_LINKEDIN_GUEST_SCRAPER") == "1":
-                from apps.jobs.scraper import run_scraper
-                li = run_scraper(limit_per_query=8, fetch_details=True)
-                stats["created"] += li["created"]; stats["updated"] += li["updated"]
+            _maybe_linkedin(stats)
             _LAST_RUN = timezone.now()
             _LAST_STATS = stats
             log.info("Job import cycle finished: %d created, %d updated, %d closed.", stats["created"], stats["updated"], stats["closed"])
@@ -65,6 +62,22 @@ def _worker_loop():
 
         # Sleep until next scheduled cycle
         time.sleep(INTERVAL_MINUTES * 60)
+
+
+def _maybe_linkedin(stats, force=False, **kw):
+    """LinkedIn's User Agreement forbids automated collection. The old guest scraper therefore stays OFF unless the
+    site owner deliberately sets ENABLE_LINKEDIN_GUEST_SCRAPER=1 — and even then it runs at most once a day."""
+    global _LAST_LINKEDIN
+    if os.environ.get("ENABLE_LINKEDIN_GUEST_SCRAPER") != "1":
+        stats["linkedin"] = "off"
+        return
+    if not force and _LAST_LINKEDIN and (timezone.now() - _LAST_LINKEDIN).total_seconds() < 86400:
+        stats["linkedin"] = "already ran today"
+        return
+    from apps.jobs.scraper import run_scraper
+    li = run_scraper(limit_per_query=kw.get("limit", 8), fetch_details=kw.get("fetch_details", True), queries=kw.get("queries"))
+    _LAST_LINKEDIN = timezone.now()
+    stats["created"] += li["created"]; stats["updated"] += li["updated"]; stats["linkedin"] = "ran"
 
 
 def start_scheduler():
@@ -93,10 +106,7 @@ def trigger_immediate_scrape(queries=None, limit=8, fetch_details=False):
         boards = import_all()
         stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                  "closed": sum(b["closed"] for b in boards), "boards": boards}
-        if os.environ.get("ENABLE_LINKEDIN_GUEST_SCRAPER") == "1":
-            from apps.jobs.scraper import run_scraper
-            li = run_scraper(queries=queries, limit_per_query=limit, fetch_details=fetch_details)
-            stats["created"] += li["created"]; stats["updated"] += li["updated"]
+        _maybe_linkedin(stats, force=True, queries=queries, limit=limit, fetch_details=fetch_details)
         _LAST_RUN = timezone.now()
         _LAST_STATS = stats
         return stats

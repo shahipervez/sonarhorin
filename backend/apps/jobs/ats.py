@@ -1,9 +1,15 @@
 """Import jobs from companies' own public job boards — and apply to them from Sonarhorin.
 
 Sources (all public, made for exactly this):
-  greenhouse  GET https://boards-api.greenhouse.io/v1/boards/<slug>/jobs?content=true
-  lever       GET https://api.lever.co/v0/postings/<slug>?mode=json
-  workable    GET https://apply.workable.com/api/v1/widget/accounts/<slug>?details=true
+  greenhouse       GET https://boards-api.greenhouse.io/v1/boards/<slug>/jobs?content=true
+  lever            GET https://api.lever.co/v0/postings/<slug>?mode=json
+  workable         GET https://apply.workable.com/api/v1/widget/accounts/<slug>?details=true
+  smartrecruiters  GET https://api.smartrecruiters.com/v1/companies/<slug>/postings   (+ one detail call per kept job)
+  ashby            GET https://api.ashbyhq.com/posting-api/job-board/<slug>
+  recruitee        GET https://<slug>.recruitee.com/api/offers/
+  careerpage       the company's own careers page (Company.careers_url): we read the schema.org
+                   JobPosting JSON-LD that companies publish so Google Jobs can list them —
+                   only if robots.txt allows it.
 
 One-click apply (application lands inside the company's own ATS, no third party):
   greenhouse  POST https://boards-api.greenhouse.io/v1/boards/<slug>/jobs/<id>   (Basic auth, company's Job Board API key)
@@ -11,7 +17,7 @@ One-click apply (application lands inside the company's own ATS, no third party)
 Both need a key the *company* creates and gives us (Company.ats_api_key). Without it a job falls back to the
 assisted "portal" channel. Workable's apply API needs a partner token, so Workable jobs are always "portal".
 
-No scraping, no fake browsers, no LinkedIn.
+No fake browsers, no logins, no LinkedIn (see scraper.py, off by default).
 """
 import base64
 import html as htmllib
@@ -31,7 +37,7 @@ from .scraper import clean_html_text, extract_skills, infer_job_type, infer_majo
 
 log = logging.getLogger("sonarhorin.ats")
 UA = "SonarhorinJobsBot/1.0 (+https://sonarhorin.com; jobs@sonarhorin.com)"
-SUPPORTED = ("greenhouse", "lever", "workable")
+SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "careerpage")
 DIRECT_APPLY = ("greenhouse", "lever")
 FRESHER_MAX_YEARS = 1
 BD_RX = re.compile(r"bangladesh|dhaka|chatt?ogram|chittagong|sylhet|khulna|rajshahi|gazipur|narayanganj|\bbd\b", re.I)
@@ -141,7 +147,167 @@ def fetch_workable(slug):
     return out
 
 
-FETCHERS = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workable": fetch_workable}
+SENIOR_LEVELS = ("mid_senior_level", "director", "executive", "senior")
+
+
+def fetch_smartrecruiters(slug):
+    base = f"https://api.smartrecruiters.com/v1/companies/{urllib.parse.quote(slug)}/postings"
+    st, d = http(f"{base}?limit=100")
+    if st != 200 or not isinstance(d, dict):
+        raise RuntimeError(f"SmartRecruiters company '{slug}' answered {st}")
+    out = []
+    for j in d.get("content", []):
+        if (j.get("experienceLevel") or {}).get("id") in SENIOR_LEVELS:
+            continue
+        loc = j.get("location") or {}
+        where = loc.get("fullLocation") or ", ".join(x for x in (loc.get("city"), loc.get("country")) if x)
+        desc, url = "", f"https://jobs.smartrecruiters.com/{slug}/{j['id']}"
+        if BD_RX.search(where) or loc.get("remote"):  # only pay for the detail call when the job could be kept
+            st2, det = http(f"{base}/{j['id']}")
+            if st2 == 200 and isinstance(det, dict):
+                secs = ((det.get("jobAd") or {}).get("sections") or {})
+                desc = "\n\n".join(_text((secs.get(k) or {}).get("text")) for k in ("jobDescription", "qualifications", "additionalInformation"))
+                url = det.get("applyUrl") or det.get("postingUrl") or url
+        out.append({"external_id": f"sr:{j['id']}", "title": (j.get("name") or "").strip(), "location": where,
+                    "remote": bool(loc.get("remote")), "description": desc.strip(), "apply_url": url,
+                    "posted_at": _date(j.get("releasedDate")), "commitment": (j.get("typeOfEmployment") or {}).get("label", "")})
+    return out
+
+
+def fetch_ashby(slug):
+    st, d = http(f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(slug)}")
+    if st != 200 or not isinstance(d, dict):
+        raise RuntimeError(f"Ashby board '{slug}' answered {st}")
+    out = []
+    for j in d.get("jobs", []):
+        if j.get("isListed") is False:
+            continue
+        locs = [j.get("location") or ""] + [x.get("location", "") for x in j.get("secondaryLocations") or []]
+        loc = next((l for l in locs if BD_RX.search(l)), locs[0])
+        out.append({"external_id": f"ab:{j['id']}", "title": (j.get("title") or "").strip(), "location": loc,
+                    "remote": bool(j.get("isRemote")), "description": j.get("descriptionPlain") or _text(j.get("descriptionHtml")),
+                    "apply_url": j.get("applyUrl") or j.get("jobUrl", ""), "posted_at": _date(j.get("publishedAt")),
+                    "commitment": j.get("employmentType") or ""})
+    return out
+
+
+def fetch_recruitee(slug):
+    st, d = http(f"https://{urllib.parse.quote(slug)}.recruitee.com/api/offers/")
+    if st != 200 or not isinstance(d, dict):
+        raise RuntimeError(f"Recruitee company '{slug}' answered {st}")
+    out = []
+    for j in d.get("offers", []):
+        if j.get("status", "published") != "published":
+            continue
+        loc = j.get("location") or ", ".join(x for x in (j.get("city"), j.get("country")) if x)
+        out.append({"external_id": f"rc:{j['id']}", "title": (j.get("title") or "").strip(), "location": loc,
+                    "remote": bool(j.get("remote")), "description": _text((j.get("description") or "") + " " + (j.get("requirements") or "")),
+                    "apply_url": j.get("careers_apply_url") or j.get("careers_url", ""), "posted_at": _date(j.get("published_at") or j.get("created_at")),
+                    "commitment": j.get("employment_type_code") or ""})
+    return out
+
+
+# ---- the company's own careers page: schema.org JobPosting (JSON-LD), robots.txt respected ----
+LD_RX = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
+LINK_RX = re.compile(r'href=["\']([^"\'#]+)["\']', re.I)
+JOBLINK_RX = re.compile(r"/(jobs?|careers?|vacanc(y|ies)|openings?|positions?)/[^/?]+", re.I)
+
+
+def robots_allows(url):
+    """True unless the site's robots.txt disallows our bot (or everyone) for this path."""
+    import urllib.robotparser
+    p = urllib.parse.urlsplit(url)
+    st, body = http(f"{p.scheme}://{p.netloc}/robots.txt", headers={"Accept": "text/plain"})
+    if st != 200 or not isinstance(body, str):
+        return st != 401 and st != 403
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse(body.splitlines())
+    return rp.can_fetch(UA.split("/")[0], url)
+
+
+def _ld_postings(html_text):
+    found = []
+    def walk(o):
+        if isinstance(o, list):
+            for x in o:
+                walk(x)
+        elif isinstance(o, dict):
+            t = o.get("@type")
+            if t == "JobPosting" or (isinstance(t, list) and "JobPosting" in t):
+                found.append(o)
+            for k in ("@graph", "itemListElement", "item", "hasPart"):
+                if k in o:
+                    walk(o[k])
+    for raw in LD_RX.findall(html_text or ""):
+        try:
+            walk(json.loads(raw.strip()))
+        except ValueError:
+            continue
+    return found
+
+
+def _ld_location(p):
+    locs = p.get("jobLocation") or []
+    locs = locs if isinstance(locs, list) else [locs]
+    parts = []
+    for l in locs:
+        a = (l or {}).get("address") or {}
+        if isinstance(a, str):
+            parts.append(a)
+        else:
+            c = a.get("addressCountry")
+            c = c.get("name") if isinstance(c, dict) else c
+            parts.append(", ".join(x for x in (a.get("addressLocality"), a.get("addressRegion"), c) if x))
+    return "; ".join(x for x in parts if x)
+
+
+def fetch_careerpage(url, max_pages=25):
+    if not url:
+        raise RuntimeError("No careers_url set")
+    if not robots_allows(url):
+        raise RuntimeError("robots.txt does not allow reading this careers page")
+    st, page = http(url, headers={"Accept": "text/html"})
+    if st != 200 or not isinstance(page, str):
+        raise RuntimeError(f"Careers page answered {st}")
+    postings = [(p, url) for p in _ld_postings(page)]
+    if not postings:  # listing page without JSON-LD → follow job links on the same site
+        host = urllib.parse.urlsplit(url).netloc
+        links = []
+        for h in LINK_RX.findall(page):
+            u = urllib.parse.urljoin(url, htmllib.unescape(h))
+            if urllib.parse.urlsplit(u).netloc == host and JOBLINK_RX.search(u) and u not in links and u.rstrip("/") != url.rstrip("/"):
+                links.append(u)
+        for u in links[:max_pages]:
+            if not robots_allows(u):
+                continue
+            st, sub = http(u, headers={"Accept": "text/html"})
+            if st == 200 and isinstance(sub, str):
+                postings += [(p, u) for p in _ld_postings(sub)]
+    out = []
+    for p, src in postings:
+        valid = p.get("validThrough")
+        if valid and _date(valid) < timezone.now():
+            continue
+        loc = _ld_location(p)
+        remote = p.get("jobLocationType") == "TELECOMMUTE"
+        ident = p.get("identifier")
+        ident = ident.get("value") if isinstance(ident, dict) else ident
+        key = str(ident or p.get("url") or src or p.get("title"))
+        exp = p.get("experienceRequirements")
+        months = exp.get("monthsOfExperience") if isinstance(exp, dict) else None
+        desc = _text(p.get("description"))
+        if months:
+            desc = f"Experience: {int(float(months)) // 12} years.\n\n" + desc
+        etype = p.get("employmentType")
+        out.append({"external_id": "cp:" + uuid.uuid5(uuid.NAMESPACE_URL, key).hex[:24], "title": htmllib.unescape(p.get("title") or "").strip(),
+                    "location": loc, "remote": remote, "description": desc, "apply_url": p.get("url") or src,
+                    "posted_at": _date(p.get("datePosted")), "commitment": " ".join(etype) if isinstance(etype, list) else (etype or "")})
+    return out
+
+
+FETCHERS = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workable": fetch_workable,
+            "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "recruitee": fetch_recruitee}
+PREFIX = {"greenhouse": "gh:", "lever": "lv:", "workable": "wk:", "smartrecruiters": "sr:", "ashby": "ab:", "recruitee": "rc:", "careerpage": "cp:"}
 
 
 # --------------------------------------------------------------------------- import
@@ -158,12 +324,15 @@ def import_company(company, now=None):
     """Upsert one company's open jobs. Returns stats dict. Closes jobs that disappeared from the board."""
     now = now or timezone.now()
     stats = {"company": company.name, "created": 0, "updated": 0, "closed": 0, "skipped": 0, "error": ""}
-    fetch = FETCHERS.get(company.ats)
-    if not fetch or not company.ats_slug:
-        stats["error"] = "No supported ATS / slug set"
+    if company.ats == "careerpage":
+        fetch, arg = fetch_careerpage, company.careers_url
+    else:
+        fetch, arg = FETCHERS.get(company.ats), company.ats_slug
+    if not fetch or not arg:
+        stats["error"] = "No supported source / slug / careers URL set"
         return stats
     try:
-        postings = fetch(company.ats_slug)
+        postings = fetch(arg)
     except Exception as exc:  # network, 404, bad JSON…
         log.warning("ATS import failed for %s: %s", company, exc)
         company.import_error = str(exc)[:300]
@@ -172,12 +341,15 @@ def import_company(company, now=None):
         return stats
 
     channel = "ats" if company.ats in DIRECT_APPLY and company.ats_api_key else "portal"
-    prefix = postings[0]["external_id"].split(":")[0] + ":" if postings else {"greenhouse": "gh:", "lever": "lv:", "workable": "wk:"}[company.ats]
+    prefix = PREFIX[company.ats]
     seen = []
     with transaction.atomic():
         for p in postings:
             text = p["description"]
             in_bd = bool(BD_RX.search(p["location"])) or (p["remote"] and BD_RX.search(p["title"] + " " + p["location"]))
+            if not p["title"]:
+                stats["skipped"] += 1
+                continue
             if company.bd_only and not in_bd:
                 stats["skipped"] += 1
                 continue
@@ -207,7 +379,9 @@ def import_company(company, now=None):
 
 
 def import_all():
-    qs = Company.objects.filter(auto_import=True, ats__in=SUPPORTED).exclude(ats_slug="")
+    from django.db.models import Q
+    qs = Company.objects.filter(auto_import=True, ats__in=SUPPORTED).filter(
+        Q(ats="careerpage", careers_url__gt="") | (~Q(ats="careerpage") & ~Q(ats_slug="")))
     return [import_company(c) for c in qs]
 
 
