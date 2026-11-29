@@ -100,7 +100,14 @@ Sonarhorin pulls openings straight from companies' **public** job boards and car
 | SmartRecruiters | `jobs.smartrecruiters.com/<slug>` | ✅ | assisted apply |
 | Ashby | `jobs.ashbyhq.com/<slug>` | ✅ | assisted apply |
 | Recruitee | `<slug>.recruitee.com` | ✅ | assisted apply |
+| Workday | `<tenant>.wd3.myworkdayjobs.com/<Site>` → slug `tenant/wd3/Site` | ✅ (searches Bangladesh roles) | assisted apply |
+| ReliefWeb (NGO/UN) | set `RELIEFWEB_APPNAME` in `.env` | ✅ Bangladesh NGO/UN jobs, 0–2 yrs | assisted apply |
 | Own careers page | set **careers_url** (no slug) | ✅ reads the schema.org `JobPosting` data companies publish for Google Jobs; respects robots.txt | assisted apply |
+
+**100 real employers are pre-loaded** (MNC, IT, NGO, retail/FMCG, banks — migration `0007`). On the first import each one is
+auto-discovered: Sonarhorin opens its careers page, detects the board it really uses (Workday, Greenhouse, Lever…) and
+imports from there. Check what was found: `python manage.py import_ats_jobs --discover`. If a company shows
+"nothing found", open it in the admin and paste the correct careers URL (or ats + slug). There are **no demo jobs** any more.
 
 1. Admin → Companies → add/open a company → **Automatic job import**: set `ats`, `ats_slug`, tick `auto_import`.
 2. (Optional) Ask the company for its key and paste it in **One-click apply** → candidates apply in one tap and the

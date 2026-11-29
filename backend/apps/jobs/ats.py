@@ -7,6 +7,10 @@ Sources (all public, made for exactly this):
   smartrecruiters  GET https://api.smartrecruiters.com/v1/companies/<slug>/postings   (+ one detail call per kept job)
   ashby            GET https://api.ashbyhq.com/posting-api/job-board/<slug>
   recruitee        GET https://<slug>.recruitee.com/api/offers/
+  workday          POST https://<tenant>.<wdN>.myworkdayjobs.com/wday/cxs/<tenant>/<site>/jobs  (the JSON the public
+                   careers site itself loads; slug = "<tenant>/<wdN>/<site>", searched for "Bangladesh")
+  reliefweb        UN OCHA's official ReliefWeb jobs API — NGO / UN / development jobs in Bangladesh (needs a free
+                   registered appname in RELIEFWEB_APPNAME)
   careerpage       the company's own careers page (Company.careers_url): we read the schema.org
                    JobPosting JSON-LD that companies publish so Google Jobs can list them —
                    only if robots.txt allows it.
@@ -23,6 +27,7 @@ import base64
 import html as htmllib
 import json
 import logging
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -37,7 +42,7 @@ from .scraper import clean_html_text, extract_skills, infer_job_type, infer_majo
 
 log = logging.getLogger("sonarhorin.ats")
 UA = "SonarhorinJobsBot/1.0 (+https://sonarhorin.com; jobs@sonarhorin.com)"
-SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "careerpage")
+SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "workday", "careerpage")
 DIRECT_APPLY = ("greenhouse", "lever")
 FRESHER_MAX_YEARS = 1
 BD_RX = re.compile(r"bangladesh|dhaka|chatt?ogram|chittagong|sylhet|khulna|rajshahi|gazipur|narayanganj|\bbd\b", re.I)
@@ -305,9 +310,117 @@ def fetch_careerpage(url, max_pages=25):
     return out
 
 
+def fetch_workday(slug, max_jobs=60):
+    try:
+        tenant, wd, site = slug.split("/")
+    except ValueError:
+        raise RuntimeError("Workday slug must look like tenant/wd3/SiteName")
+    host = f"https://{tenant}.{wd}.myworkdayjobs.com"
+    if not robots_allows(f"{host}/{site}"):
+        raise RuntimeError("robots.txt does not allow reading this Workday site")
+    api = f"{host}/wday/cxs/{tenant}/{site}"
+    out, offset = [], 0
+    while offset < max_jobs:
+        body = json.dumps({"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": "Bangladesh"}).encode()
+        st, d = http(f"{api}/jobs", method="POST", data=body, headers={"Content-Type": "application/json"})
+        if st != 200 or not isinstance(d, dict):
+            if offset == 0:
+                raise RuntimeError(f"Workday site '{slug}' answered {st}")
+            break
+        posts = d.get("jobPostings") or []
+        for j in posts:
+            path = j.get("externalPath") or ""
+            loc = j.get("locationsText") or ""
+            desc, url, posted = "", f"{host}/{site}{path}", None
+            if BD_RX.search(loc) or "location" in loc.lower():  # "2 Locations" → check the detail
+                st2, det = http(f"{api}{path}")
+                info = (det or {}).get("jobPostingInfo") if isinstance(det, dict) else None
+                if info:
+                    desc, url = _text(info.get("jobDescription")), info.get("externalUrl") or url
+                    loc = ", ".join(x for x in [info.get("location")] + (info.get("additionalLocations") or []) if x) or loc
+                    posted = info.get("startDate")
+            out.append({"external_id": f"wd:{(j.get('bulletFields') or [path])[0]}", "title": (j.get("title") or "").strip(), "location": loc,
+                        "remote": bool(REMOTE_RX.search(loc)), "description": desc, "apply_url": url, "posted_at": _date(posted),
+                        "commitment": j.get("timeType") or ""})
+        offset += 20
+        if offset >= (d.get("total") or 0) or not posts:
+            break
+    return out
+
+
+# ---- find where a company actually publishes jobs (run on its website / careers page) ----
+ATS_PATTERNS = [
+    ("workday", re.compile(r"https?://([\w-]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([\w-]+)")),
+    ("greenhouse", re.compile(r"(?:boards|job-boards)(?:-api)?\.greenhouse\.io/(?:v1/boards/|embed/job_board(?:/js)?\?for=)?([\w-]+)")),
+    ("lever", re.compile(r"jobs\.lever\.co/([\w.-]+)")),
+    ("workable", re.compile(r"apply\.workable\.com/([\w-]+)")),
+    ("smartrecruiters", re.compile(r"(?:jobs|careers)\.smartrecruiters\.com/([\w-]+)")),
+    ("ashby", re.compile(r"jobs\.ashbyhq\.com/([\w.%-]+)")),
+    ("recruitee", re.compile(r"https?://([\w-]+)\.recruitee\.com")),
+]
+NOT_SLUGS = {"embed", "api", "v1", "jobs", "js", "en", "www", "careers", "static", "assets", "widget"}
+CAREER_LINK_RX = re.compile(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', re.I | re.S)
+CAREER_WORD_RX = re.compile(r"career|jobs?\b|vacanc|recruit|join[- ]us|work[- ]with[- ]us|চাকরি|ক্যারিয়ার", re.I)
+COMMON_PATHS = ("/careers", "/career", "/jobs", "/en/careers", "/about/careers", "/about-us/careers", "/career-opportunities")
+
+
+def detect_ats(html_text):
+    """Return (ats, slug) if the page links to a known public job board."""
+    for name, rx in ATS_PATTERNS:
+        for m in rx.finditer(html_text or ""):
+            slug = "/".join(m.groups()) if name == "workday" else m.group(1)
+            if name == "workday" or slug.lower() not in NOT_SLUGS:
+                return name, slug
+    return None
+
+
+def discover(company):
+    """Find the company's real job source from its careers URL / website. Saves and returns what it found."""
+    tried, queue = set(), []
+    if company.careers_url:
+        queue.append(company.careers_url)
+    if company.website:
+        base = company.website.rstrip("/")
+        queue += [base + p for p in COMMON_PATHS] + [base]
+    found_page = None
+    while queue and len(tried) < 12:
+        url = queue.pop(0)
+        if url in tried:
+            continue
+        tried.add(url)
+        try:
+            if not robots_allows(url):
+                continue
+            st, page = http(url, headers={"Accept": "text/html"})
+        except Exception:
+            continue
+        if st != 200 or not isinstance(page, str):
+            continue
+        hit = detect_ats(page)
+        if hit:
+            company.ats, company.ats_slug = hit
+            if not company.careers_url or company.careers_url not in tried:
+                company.careers_url = url[:200]
+            company.save(update_fields=["ats", "ats_slug", "careers_url"])
+            return hit
+        if found_page is None and (_ld_postings(page) or JOBLINK_RX.search(page)) and CAREER_WORD_RX.search(url):
+            found_page = url
+        # follow links that look like a careers page, same site or a known ATS
+        for href, label in CAREER_LINK_RX.findall(page)[:400]:
+            u = urllib.parse.urljoin(url, htmllib.unescape(href))
+            if CAREER_WORD_RX.search(href) or CAREER_WORD_RX.search(re.sub("<[^>]+>", "", label)):
+                if u.startswith("http") and u not in tried and len(queue) < 20:
+                    queue.insert(0, u)
+    if found_page:
+        company.ats, company.ats_slug, company.careers_url = "careerpage", "", found_page[:200]
+        company.save(update_fields=["ats", "ats_slug", "careers_url"])
+        return ("careerpage", "")
+    return None
+
+
 FETCHERS = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workable": fetch_workable,
-            "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "recruitee": fetch_recruitee}
-PREFIX = {"greenhouse": "gh:", "lever": "lv:", "workable": "wk:", "smartrecruiters": "sr:", "ashby": "ab:", "recruitee": "rc:", "careerpage": "cp:"}
+            "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "recruitee": fetch_recruitee, "workday": fetch_workday}
+PREFIX = {"workday": "wd:", "greenhouse": "gh:", "lever": "lv:", "workable": "wk:", "smartrecruiters": "sr:", "ashby": "ab:", "recruitee": "rc:", "careerpage": "cp:"}
 
 
 # --------------------------------------------------------------------------- import
@@ -324,6 +437,11 @@ def import_company(company, now=None):
     """Upsert one company's open jobs. Returns stats dict. Closes jobs that disappeared from the board."""
     now = now or timezone.now()
     stats = {"company": company.name, "created": 0, "updated": 0, "closed": 0, "skipped": 0, "error": ""}
+    if company.ats == "careerpage" and (company.last_imported_at is None or company.import_error or not company.careers_url):
+        try:
+            discover(company)  # may switch the company to its real ATS (Workday, Greenhouse, Lever…)
+        except Exception as exc:
+            log.info("discovery failed for %s: %s", company, exc)
     if company.ats == "careerpage":
         fetch, arg = fetch_careerpage, company.careers_url
     else:
@@ -379,10 +497,71 @@ def import_company(company, now=None):
 
 
 def import_all():
+    """Every company with auto_import on. Plain careers pages are crawled at most every 6 hours (be a polite bot)."""
+    from datetime import timedelta
+
     from django.db.models import Q
+    slow = timezone.now() - timedelta(hours=6)
     qs = Company.objects.filter(auto_import=True, ats__in=SUPPORTED).filter(
-        Q(ats="careerpage", careers_url__gt="") | (~Q(ats="careerpage") & ~Q(ats_slug="")))
-    return [import_company(c) for c in qs]
+        Q(ats="careerpage") & (Q(careers_url__gt="") | Q(website__gt="")) | (~Q(ats="careerpage") & ~Q(ats_slug="")))
+    qs = qs.exclude(ats="careerpage", last_imported_at__gt=slow, import_error="")
+    out = [import_company(c) for c in qs]
+    if os.environ.get("RELIEFWEB_APPNAME"):
+        out.append(import_reliefweb())
+    return out
+
+
+# --------------------------------------------------------------------------- ReliefWeb (UN OCHA) — NGO / development jobs
+RELIEFWEB_API = os.environ.get("RELIEFWEB_API", "https://api.reliefweb.int/v2")
+
+
+def import_reliefweb(country="Bangladesh", now=None):
+    """Official ReliefWeb jobs API. Keeps only '0-2 years' experience jobs; each organisation becomes a real company."""
+    now = now or timezone.now()
+    stats = {"company": "ReliefWeb (NGO/UN)", "created": 0, "updated": 0, "closed": 0, "skipped": 0, "error": ""}
+    app = os.environ.get("RELIEFWEB_APPNAME", "")
+    body = json.dumps({"filter": {"conditions": [{"field": "country.name", "value": country}, {"field": "status", "value": "published"}], "operator": "AND"},
+                       "fields": {"include": ["title", "body", "source.name", "source.homepage", "url_alias", "date.created", "date.closing",
+                                              "city.name", "experience.name", "type.name"]},
+                       "sort": ["date.created:desc"], "limit": 200}).encode()
+    st, d = http(f"{RELIEFWEB_API}/jobs?appname={urllib.parse.quote(app)}", method="POST", data=body, headers={"Content-Type": "application/json"})
+    if st != 200 or not isinstance(d, dict):
+        stats["error"] = f"ReliefWeb answered {st} (is RELIEFWEB_APPNAME approved?)"
+        return stats
+    seen = {}
+    with transaction.atomic():
+        for item in d.get("data", []):
+            f = item.get("fields") or {}
+            exp = " ".join(x.get("name", "") for x in f.get("experience") or [])
+            if exp and not exp.startswith("0"):
+                stats["skipped"] += 1
+                continue
+            closing = (f.get("date") or {}).get("closing")
+            if closing and _date(closing) < now:
+                stats["skipped"] += 1
+                continue
+            src = (f.get("source") or [{}])[0]
+            name = (src.get("name") or "").strip()[:140]
+            if not name:
+                stats["skipped"] += 1
+                continue
+            company, _ = Company.objects.get_or_create(name=name, defaults={"website": (src.get("homepage") or "")[:200], "industry": "NGO / Development"})
+            city = ", ".join(x.get("name", "") for x in f.get("city") or []) or country
+            url = f.get("url_alias") or f"https://reliefweb.int/job/{item.get('id')}"
+            ext = f"rw:{item.get('id')}"
+            seen.setdefault(company.pk, []).append(ext)
+            kind = " ".join(x.get("name", "") for x in f.get("type") or []).lower()
+            fields = {"title": (f.get("title") or "")[:160], "location": city[:100], "remote": False,
+                      "job_type": "internship" if "intern" in kind else infer_job_type(f.get("title", ""), f.get("body", "")),
+                      "majors": infer_majors(f.get("title", ""), f.get("body", ""))[:120], "experience_max_years": 0 if not exp else 1,
+                      "description": _text(f.get("body")), "requirements": extract_skills(f.get("title", ""), f.get("body", "")),
+                      "apply_channel": "portal", "apply_url": url[:200], "source": "import", "source_url": url[:200],
+                      "posted_at": _date((f.get("date") or {}).get("created")), "deadline": _date(closing).date() if closing else None, "is_active": True}
+            _, created = Job.objects.update_or_create(company=company, external_id=ext, defaults=fields)
+            stats["created" if created else "updated"] += 1
+        stats["closed"] = Job.objects.filter(source="import", external_id__startswith="rw:", is_active=True).exclude(
+            external_id__in=[e for v in seen.values() for e in v]).update(is_active=False)
+    return stats
 
 
 # --------------------------------------------------------------------------- one-click apply into the company's ATS

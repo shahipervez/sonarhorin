@@ -123,3 +123,54 @@ class LiveDashboardTests(TestCase):
         self.assertEqual(r["applications"]["counts"], {"needs_action": 1})
         self.assertTrue(any(e["kind"] == "application" for e in r["feed"]))
         self.assertGreaterEqual(r["fresh"], 2)
+
+
+WD_LIST = {"total": 2, "jobPostings": [
+    {"title": "Graduate Trainee", "externalPath": "/job/Dhaka/Graduate-Trainee_R1", "locationsText": "Dhaka, Bangladesh", "bulletFields": ["R1"]},
+    {"title": "Sales Lead", "externalPath": "/job/London/Sales_R2", "locationsText": "London", "bulletFields": ["R2"]}]}
+WD_DETAIL = {"jobPostingInfo": {"jobDescription": "<p>Fresh graduates welcome.</p>", "location": "Dhaka, Bangladesh",
+                                "startDate": "2026-11-20", "externalUrl": "https://acme.wd3.myworkdayjobs.com/Careers/job/Dhaka/Graduate-Trainee_R1"}}
+
+
+@override_settings(ANTHROPIC_API_KEY="")
+class DiscoveryTests(TestCase):
+    def test_discovers_workday_from_careers_page_then_imports(self):
+        c = Company.objects.create(name="Acme MNC", website="https://acme.com", careers_url="https://acme.com/careers", ats="careerpage", auto_import=True)
+        routes = {"robots.txt": (200, "User-agent: *\nAllow: /"),
+                  "/wday/cxs/acme/Careers/job/": (200, WD_DETAIL), "/wday/cxs/acme/Careers/jobs": (200, WD_LIST),
+                  "acme.com/careers": (200, '<a href="https://acme.wd3.myworkdayjobs.com/en-US/Careers">Open roles</a>')}
+        with mock.patch.object(ats, "http", side_effect=router(routes)):
+            s = ats.import_company(c)
+        c.refresh_from_db()
+        self.assertEqual((c.ats, c.ats_slug), ("workday", "acme/wd3/Careers"))
+        self.assertEqual(s["created"], 1, s)
+        j = Job.objects.get(company=c)
+        self.assertTrue(j.external_id.startswith("wd:"))
+        self.assertIn("myworkdayjobs.com", j.apply_url)
+
+    def test_discovers_greenhouse_link_on_homepage(self):
+        c = Company(name="Tech BD", website="https://techbd.com")
+        page = '<nav><a href="/about">About</a><a href="https://job-boards.greenhouse.io/techbd">Careers</a></nav>'
+        with mock.patch.object(ats, "http", side_effect=router({"robots.txt": (404, ""), "techbd.com": (200, page)})):
+            c.save()
+            self.assertEqual(ats.discover(c), ("greenhouse", "techbd"))
+
+    @mock.patch.dict("os.environ", {"RELIEFWEB_APPNAME": "sonarhorin-test"})
+    def test_reliefweb_ngo_jobs(self):
+        data = {"data": [
+            {"id": 1, "fields": {"title": "Programme Officer (Entry)", "body": "Fresh graduates", "source": [{"name": "Save the Children"}],
+                                 "experience": [{"name": "0-2 years"}], "city": [{"name": "Cox's Bazar"}], "date": {"created": "2026-11-25T00:00:00+00:00", "closing": "2099-01-01T00:00:00+00:00"},
+                                 "url_alias": "https://reliefweb.int/job/1/programme-officer"}},
+            {"id": 2, "fields": {"title": "Country Director", "source": [{"name": "Save the Children"}], "experience": [{"name": "10+ years"}]}}]}
+        with mock.patch.object(ats, "http", return_value=(200, data)):
+            s = ats.import_reliefweb()
+        self.assertEqual((s["created"], s["skipped"]), (1, 1))
+        j = Job.objects.get(external_id="rw:1")
+        self.assertEqual((j.company.name, j.location), ("Save the Children", "Cox's Bazar"))
+
+
+class NoDemoTests(TestCase):
+    def test_real_site_has_100_employers_and_no_demo(self):
+        self.assertFalse(Company.objects.filter(name__endswith="(demo)").exists())
+        self.assertGreaterEqual(Company.objects.filter(auto_import=True).count(), 100)
+        self.assertTrue(Company.objects.filter(name="Unilever Bangladesh", ats="careerpage", bd_only=True).exists())
