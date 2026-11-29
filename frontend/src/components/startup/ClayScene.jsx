@@ -45,7 +45,42 @@ function Crate({ label, delay }) {
 
 const TILE = 180;
 
-export default function ClayScene({ name = "", bn = false, launch = 0 }) {
+/* Cartoon backdrop for the story hero: drifting clouds, a soft sun and a hand-drawn Dhaka skyline. */
+function CartoonSky() {
+  const INK = "#1E1B3A";
+  const towers = [[-300, 90], [-230, 140], [-160, 80], [-90, 170], [-10, 100], [70, 130], [150, 80], [220, 160], [300, 90], [380, 120],
+    [460, 80], [530, 150], [610, 100], [690, 180], [770, 90], [850, 140], [930, 110], [1010, 160]];
+  return (
+    <g className="sc-cartoon">
+      <g className="sc-csun"><circle cx="120" cy="40" r="70" fill="#FFE59A" opacity=".55" /><circle cx="120" cy="40" r="44" fill="#FFD66B" stroke={INK} strokeWidth="4" /></g>
+      {[[-200, 20, 1], [380, -60, 1.3], [760, 60, .9], [1080, -20, 1.1]].map(([x, y, k], i) => (
+        <g key={i} className="sc-ccloud" style={{ "--i": i }} transform={`translate(${x} ${y}) scale(${k})`}>
+          <path d="M0 40 q0 -34 36 -34 q10 -26 44 -20 q34 -10 44 26 q32 2 30 30 q0 22 -26 22 h-104 q-26 0 -24 -24 Z" fill="#FFFFFF" stroke={INK} strokeWidth="4" />
+        </g>
+      ))}
+      <g className="sc-skyline" transform="translate(0 668)" opacity=".7">
+        {towers.map(([x, h], i) => (
+          <g key={i}>
+            <rect x={x} y={-h} width="70" height={h + 40} rx="6" fill={i % 3 === 0 ? "#D9D2F2" : i % 3 === 1 ? "#E7E1F8" : "#CFC6EE"} stroke={INK} strokeWidth="4" />
+            {Array.from({ length: Math.floor(h / 46) }, (_, r) => [0, 1].map((c) => (
+              <rect key={`${r}${c}`} x={x + 14 + c * 26} y={-h + 18 + r * 46} width="16" height="22" rx="3" fill={(r + c + i) % 4 ? "#FFFFFF" : "#FFE08A"} stroke={INK} strokeWidth="2.5" />
+            )))}
+          </g>
+        ))}
+        <rect x="-1500" y="0" width="4000" height="400" fill="#EFE6D4" stroke={INK} strokeWidth="4" />
+        <path d="M-1500 60 H2500" stroke="#D9CBB0" strokeWidth="10" strokeDasharray="60 40" />
+      </g>
+      {/* a rickshaw rolls by */}
+      <g className="sc-rick" transform="translate(-200 700) scale(.8)">
+        <circle cx="0" cy="0" r="24" fill="none" stroke={INK} strokeWidth="5" /><circle cx="90" cy="0" r="24" fill="none" stroke={INK} strokeWidth="5" />
+        <path d="M0 0 L40 -40 H90 L90 0 M40 -40 L30 -80 Q60 -110 100 -80 L90 -40" fill="#F2603F" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+        <path d="M30 -80 Q60 -110 100 -80 L96 -64 Q60 -88 34 -64 Z" fill="#22A06B" stroke={INK} strokeWidth="4" />
+      </g>
+    </g>
+  );
+}
+
+export default function ClayScene({ name = "", bn = false, launch = 0, bare = false }) {
   const sign = (name || "").trim() || (bn ? "সোনারহরিণ" : "sonarhorin");
   const long = sign.length > 11;
   const tiles = [];
@@ -65,13 +100,15 @@ export default function ClayScene({ name = "", bn = false, launch = 0 }) {
         <linearGradient id="scSign" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F05BD0" /><stop offset="1" stopColor="#B532C4" /></linearGradient>
         <linearGradient id="scDoor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#C7C2DA" /><stop offset="1" stopColor="#A49EC0" /></linearGradient>
         <radialGradient id="scCoin" cx=".38" cy=".32" r=".8"><stop offset="0" stopColor="#FFF0B8" /><stop offset=".5" stopColor="#F2C14E" /><stop offset="1" stopColor="#C98D16" /></radialGradient>
+        <linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#CFE6FF" /><stop offset=".62" stopColor="#F4EEFF" /><stop offset="1" stopColor="#FFF4E0" /></linearGradient>
         <linearGradient id="scTile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F4F3F9" /><stop offset="1" stopColor="#EBE9F2" /></linearGradient>
       </defs>
 
-      <rect x="-1500" y="-1000" width="4000" height="3000" fill="#E8E6F0" />
+      <rect x="-1500" y="-1000" width="4000" height="3000" fill={bare ? "url(#scSky)" : "#E8E6F0"} />
+      {bare && <CartoonSky />}
 
       {/* floor */}
-      <g className="sc-l0">
+      {!bare && <g className="sc-l0">
         <Face p="top" at={[0, 0, 0]}>
           {tiles.map(([i, j]) => <rect key={`${i}.${j}`} x={i * TILE + 5} y={j * TILE + 5} width={TILE - 10} height={TILE - 10} rx="26" fill="url(#scTile)" stroke="#FAFAFD" strokeWidth="2" />)}
         </Face>
@@ -81,10 +118,10 @@ export default function ClayScene({ name = "", bn = false, launch = 0 }) {
           <polygon points="420,700 520,700 1100,40 1100,-80" fill="#FFFFFF" opacity=".45" />
           <polygon points="-300,520 -200,580 420,-160 320,-160" fill="#FFFFFF" opacity=".4" />
         </g>
-      </g>
+      </g>}
 
       {/* conveyor: boxes of ideas slide into the back of the kiosk */}
-      <g className="sc-l1">
+      {!bare && <g className="sc-l1">
         <Face p="top" at={[0, 0, 0]}><rect x="-1100" y="-150" width="1130" height="100" rx="18" fill="#5B567E" opacity=".1" filter="url(#scBlur18)" transform="translate(20 30)" /></Face>
         <Puff points={pts([-1100, -60, 36], [30, -60, 36], [30, -60, 0], [-1100, -60, 0])} fill="#DAD7E6" r={10} />
         <Puff points={pts([-1100, -152, 36], [30, -152, 36], [30, -58, 36], [-1100, -58, 36])} fill="#F8F7FC" r={10} />
@@ -97,7 +134,7 @@ export default function ClayScene({ name = "", bn = false, launch = 0 }) {
         <Puff points={pts([-1100, -156, 46], [30, -156, 46], [30, -146, 46], [-1100, -146, 46])} fill="#FFFFFF" r={6} />
         <Puff points={pts([-1100, -64, 46], [30, -64, 46], [30, -56, 46], [-1100, -56, 46])} fill="#FFFFFF" r={6} />
         {crates.map((l, i) => <Crate key={l} label={l} delay={-i * 3.6} />)}
-      </g>
+      </g>}
 
       {/* kiosk */}
       <g className="sc-l2">

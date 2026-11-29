@@ -90,13 +90,24 @@ npm run dev
 
 ## Automatic job import (company job boards) + one-click apply
 
-Sonarhorin pulls openings straight from companies' **public** job boards every hour — no scraping, no LinkedIn.
+Sonarhorin pulls openings straight from companies' **public** job boards and careers pages every hour (so at least daily) — BD and foreign companies.
 
 | ATS | Find the slug in | Import | One-click apply from Sonarhorin |
 |---|---|---|---|
 | Greenhouse | `boards.greenhouse.io/<slug>` or `job-boards.greenhouse.io/<slug>` | ✅ | ✅ with the company's Job Board API key |
 | Lever | `jobs.lever.co/<slug>` | ✅ | ✅ with the company's postings API key |
 | Workable | `apply.workable.com/<slug>` | ✅ | ❌ (needs a Workable partner token) → assisted apply |
+| SmartRecruiters | `jobs.smartrecruiters.com/<slug>` | ✅ | assisted apply |
+| Ashby | `jobs.ashbyhq.com/<slug>` | ✅ | assisted apply |
+| Recruitee | `<slug>.recruitee.com` | ✅ | assisted apply |
+| Workday | `<tenant>.wd3.myworkdayjobs.com/<Site>` → slug `tenant/wd3/Site` | ✅ (searches Bangladesh roles) | assisted apply |
+| ReliefWeb (NGO/UN) | set `RELIEFWEB_APPNAME` in `.env` | ✅ Bangladesh NGO/UN jobs, 0–2 yrs | assisted apply |
+| Own careers page | set **careers_url** (no slug) | ✅ reads the schema.org `JobPosting` data companies publish for Google Jobs; respects robots.txt | assisted apply |
+
+**100 real employers are pre-loaded** (MNC, IT, NGO, retail/FMCG, banks — migration `0007`). On the first import each one is
+auto-discovered: Sonarhorin opens its careers page, detects the board it really uses (Workday, Greenhouse, Lever…) and
+imports from there. Check what was found: `python manage.py import_ats_jobs --discover`. If a company shows
+"nothing found", open it in the admin and paste the correct careers URL (or ats + slug). There are **no demo jobs** any more.
 
 1. Admin → Companies → add/open a company → **Automatic job import**: set `ats`, `ats_slug`, tick `auto_import`.
 2. (Optional) Ask the company for its key and paste it in **One-click apply** → candidates apply in one tap and the
@@ -109,5 +120,11 @@ Jobs that disappear from the board are closed automatically.
 **Logos:** only real logos, downloaded from the company's own website (apple-touch-icon / site icon / favicon) or a
 URL an admin provides. If none is found, the UI shows the company name — nothing is drawn.
 
-The old LinkedIn guest scraper (`scraper.py`) is off. LinkedIn's terms forbid scraping; it only runs if
-`ENABLE_LINKEDIN_GUEST_SCRAPER=1` is set deliberately.
+**LinkedIn:** LinkedIn's User Agreement forbids automated scraping, and its official Job Posting API is for approved
+partners only. The old guest scraper (`scraper.py`) therefore stays **off**. If the site owner deliberately sets
+`ENABLE_LINKEDIN_GUEST_SCRAPER=1` it runs at most **once a day** — at their own risk (IP blocks, account bans, legal letters).
+The legal way to get the same jobs: most companies that post on LinkedIn also publish them on their own ATS/careers page —
+add that company here instead.
+
+**Live dashboard:** `/me` polls `GET /api/jobs/live/` every 15 s — new jobs, internships, application status, network,
+pitch and import status show up without reloading.
