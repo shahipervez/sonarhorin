@@ -97,3 +97,15 @@ def fetch_real_logo(company, extra_urls=(), fetch=None):
         company.save(update_fields=["logo", "logo_source"])
         return True
     return False
+
+
+def logo_url(company, request=None):
+    """URL of the company's REAL logo: the file we downloaded from its own site, or — until that is fetched —
+    the company's own site icon (favicon) via Google's public favicon service. Never a drawn placeholder."""
+    if company.logo:
+        return request.build_absolute_uri(company.logo.url) if request else company.logo.url
+    site = company.website or company.careers_url
+    host = urllib.parse.urlsplit(site).netloc if site else ""
+    if not host or host.endswith(".example"):
+        return ""
+    return f"https://www.google.com/s2/favicons?domain={urllib.parse.quote(host)}&sz=128"

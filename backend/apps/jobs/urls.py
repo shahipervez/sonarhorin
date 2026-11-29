@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .live import LiveDashboardView
 
 urlpatterns = [
     path("", views.JobListView.as_view()),
@@ -8,6 +9,7 @@ urlpatterns = [
     path("scraper/run/", views.ScraperTriggerView.as_view()),
     path("scraper/status/", views.ScraperStatusView.as_view()),
     path("scrape/", views.ScraperTriggerView.as_view()),
+    path("live/", LiveDashboardView.as_view()),
     path("matches/", views.MatchesView.as_view()),
     path("apply-bulk/", views.BulkApplyView.as_view()),
     path("auto-apply/", views.AutoApplyView.as_view()),

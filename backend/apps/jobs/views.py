@@ -16,8 +16,25 @@ def _my_apps(user):
     return dict(JobApplication.objects.filter(user=user).values_list("job_id", "status"))
 
 
+# category id → (majors, title/industry keywords). Real imported jobs rarely carry majors, so keywords do most of the work.
+CATEGORIES = {
+    "it": (("CSE", "Computer Science"), ("software", "developer", "engineer", "programmer", "data", "qa ", "tester", "devops",
+                                          "frontend", "backend", "full stack", "mobile", "android", "ios", "web", "network",
+                                          "cloud", "machine learning", "analyst", "technology", "tech")),
+    "business": (("BBA", "Business"), ("business", "marketing", "sales", "management trainee", "mto", "finance", "account", "brand",
+                                        "commercial", "supply chain", "procurement", "human resource", "operations", "customer",
+                                        "bank", "executive")),
+    "agriculture": (("Agriculture",), ("agri", "agro", "farm", "crop", "food", "fisher", "poultry", "seed", "fertili")),
+    "textile": (("Textile",), ("textile", "garment", "apparel", "merchandis", "rmg", "knit", "fabric", "dyeing", "fashion")),
+    "engineering": (("EEE", "Mechanical", "Civil", "Electrical"), ("electrical", "mechanical", "civil", "eee", "power", "maintenance",
+                                                                    "production", "plant", "site engineer", "telecom")),
+}
+
+
 class JobListView(APIView):
-    """GET ?q=&kw=&major=&channel=&location=&type=&fresher=1 — open fresher-friendly jobs. kw = space-separated, any word matches."""
+    """GET ?q=&kw=&major=&cat=&company=&channel=&location=&type= — open fresher-friendly jobs.
+    kw = space-separated, any word matches. cat = a category id (CATEGORIES): its major OR any of its keywords.
+    company = company slug."""
 
     permission_classes = [permissions.AllowAny]
 
@@ -35,6 +52,16 @@ class JobListView(APIView):
             qs = qs.filter(any_word)
         if (m := p.get("major")):
             qs = qs.filter(Q(majors="") | Q(majors__icontains=m))
+        if (cat := CATEGORIES.get(p.get("cat", ""))):
+            major, words = cat
+            hit = Q()
+            for m in major:
+                hit |= Q(majors__icontains=m)
+            for w in words:
+                hit |= Q(title__icontains=w) | Q(company__industry__icontains=w)
+            qs = qs.filter(hit)
+        if (slug := p.get("company")):
+            qs = qs.filter(company__slug=slug)
         if (loc := p.get("location")):
             qs = qs.filter(Q(location__icontains=loc) | Q(remote=True))
         if (t := p.get("type")):
@@ -211,26 +238,12 @@ class FeaturedCompaniesView(APIView):
 
         today = timezone.localdate()
         live = Q(jobs__is_active=True) & (Q(jobs__deadline__isnull=True) | Q(jobs__deadline__gte=today))
+        from .logos import logo_url
         qs = (Company.objects.annotate(open_jobs=Count("jobs", filter=live, distinct=True))
-              .filter(Q(open_jobs__gt=0) | Q(featured=True))
-              .order_by("-featured", "-open_jobs", "name")[:40])
-        out = []
-        for c in qs:
-            # Real logo only (downloaded from the company's own site by logos.py); empty → UI shows the name
-            logo_url = request.build_absolute_uri(c.logo.url) if c.logo else ""
-
-            out.append({
-                "id": c.id,
-                "name": c.name,
-                "slug": c.slug,
-                "color": c.color,
-                "industry": c.industry,
-                "city": c.city,
-                "website": c.website,
-                "careers_url": c.careers_url,
-                "logo": logo_url,
-                "open_jobs": c.open_jobs,
-                "is_partner": c.is_partner,
-                "featured": c.featured,
-            })
+              .exclude(name__iendswith="(demo)")
+              .filter(Q(open_jobs__gt=0) | Q(featured=True) | ~Q(website="") | ~Q(careers_url=""))
+              .order_by("-featured", "-open_jobs", "name")[:150])
+        out = [{"id": c.id, "name": c.name, "slug": c.slug, "color": c.color, "industry": c.industry, "city": c.city,
+                "website": c.website, "careers_url": c.careers_url, "logo": logo_url(c, request), "open_jobs": c.open_jobs,
+                "is_partner": c.is_partner, "featured": c.featured} for c in qs]
         return Response(out)

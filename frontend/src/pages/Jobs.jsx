@@ -26,10 +26,12 @@ export const CATEGORIES = [
   { id: "technician", major: "", kw: "mechanic technician", en: "Mechanic / Technician", bn: "মেকানিক / টেকনিশিয়ান" },
 ];
 
+const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering"]);
+
 export const getCH = (L) => ({
   ats: {
-    ic: "⚡",
-    t: L ? "১-ক্লিক" : "1-click",
+    ic: "🎯",
+    t: L ? "সরাসরি এটিএস" : "Direct to ATS",
     d: L
       ? "সরাসরি কোম্পানির নিজের হায়ারিং সিস্টেমে জমা হয় — অন্য কোনো সাইটে যেতে হয় না।"
       : "Goes straight into the company's own hiring system — no other site needed.",
@@ -108,6 +110,8 @@ function JobsBoard() {
     channel: "",
     type: initialType,
     kw: "",
+    cat: DEGREE_CATS.has(sp.get("cat")) ? sp.get("cat") : "",
+    company: sp.get("company") || "",
   });
 
   const [trackMode, setTrackMode] = useState(initialType === "internship" ? "internship" : "job");
@@ -122,6 +126,8 @@ function JobsBoard() {
     if (q != null) setF((o) => ({ ...o, q, major: "" }));
     const m = sp.get("major");
     if (m) setF((o) => ({ ...o, major: m, q: "" }));
+    const co = sp.get("company");
+    if (co) setF((o) => ({ ...o, company: co, major: "", q: "", kw: "", cat: "" }));
     const t = sp.get("type");
     if (t === "internship") {
       setTrackMode("internship");
@@ -185,16 +191,18 @@ function JobsBoard() {
     if (!cat) {
       setActiveJobCat(null);
       setActiveSubCat("any");
-      setF((o) => ({ ...o, major: "", q: "", kw: "" }));
+      setF((o) => ({ ...o, major: "", q: "", kw: "", cat: "" }));
       return;
     }
     setActiveJobCat(cat.id);
     setActiveSubCat("any");
+    // degree categories go to the server as cat=<id> (its majors OR job-title keywords), skill jobs as keywords
     setF((o) => ({
       ...o,
-      major: cat.major || "",
+      major: "",
       q: "",
       kw: cat.kw || "",
+      cat: DEGREE_CATS.has(cat.id) ? cat.id : "",
     }));
   };
 
@@ -370,9 +378,10 @@ function JobsBoard() {
               const found = CATEGORIES.find((c) => c.id === catId);
               setF((o) => ({
                 ...o,
-                major: found ? found.major : "",
+                major: "",
                 q: "",
                 kw: found?.kw || "",
+                cat: DEGREE_CATS.has(catId) ? catId : "",
               }));
             }}
           >
@@ -443,6 +452,19 @@ function JobsBoard() {
             </button>
           )}
         </div>
+
+        {f.company && (
+          <div className="jb-company-chip">
+            {data?.jobs?.[0]?.company?.logo
+              ? <img src={data.jobs[0].company.logo} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              : <span>🏢</span>}
+            <b>{data?.jobs?.[0]?.company?.name || f.company.replace(/-/g, " ")}</b>
+            <small>{L ? "এর সব ফ্রেশার জব" : "— all fresher openings"}</small>
+            <button type="button" onClick={() => { setF((o) => ({ ...o, company: "" })); const n = new URLSearchParams(sp); n.delete("company"); setSp(n); }}>
+              ✕ {L ? "সরাও" : "Clear"}
+            </button>
+          </div>
+        )}
 
         <p className="muted small">
           {data

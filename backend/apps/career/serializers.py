@@ -17,11 +17,20 @@ class ResumeSerializer(serializers.ModelSerializer):
 
 class TailoredSerializer(serializers.ModelSerializer):
     resume_title = serializers.CharField(source="resume.title", read_only=True)
+    original = serializers.SerializerMethodField()
 
     class Meta:
         model = TailoredResume
         fields = ["id", "resume", "resume_title", "job", "job_title", "company", "job_text", "template", "content", "analysis",
-                  "ai", "created_at", "updated_at"]
+                  "original", "ai", "created_at", "updated_at"]
+
+    def get_original(self, t):
+        """The master CV before tailoring — powers the before/after view."""
+        from .services import normalize_profile
+        try:
+            return normalize_profile(t.resume.profile or {})
+        except Exception:
+            return {}
         read_only_fields = ["resume", "job", "job_title", "company", "job_text", "analysis", "ai", "created_at", "updated_at"]
 
 

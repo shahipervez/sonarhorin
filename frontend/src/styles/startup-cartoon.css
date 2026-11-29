@@ -1,0 +1,97 @@
+/* ==========================================================================
+   v5 — cartoon comic story in the Startup hero (replaces the phone + conveyor boxes)
+   ========================================================================== */
+.sc-hero.has-cartoon .sc-l3 { display: none; }
+.sc-hero.has-cartoon .sc-hero-fade { background: linear-gradient(90deg, rgba(244, 238, 255, .78) 0%, rgba(244, 238, 255, .3) 40%, transparent 60%), linear-gradient(0deg, var(--sc-bg) 0%, transparent 12%); }
+.sc-hero.has-cartoon .sc-scene-wrap .sc-scene { transform: scale(calc(1 + var(--sp) * .2)); }
+
+/* backdrop motion */
+.sc-ccloud { animation: scCloud 38s linear infinite; animation-delay: calc(var(--i) * -9s); }
+@keyframes scCloud { from { translate: -120px 0; } to { translate: 260px 0; } }
+.sc-csun { animation: scSun 6s ease-in-out infinite; transform-origin: 120px 40px; }
+@keyframes scSun { 50% { transform: scale(1.06); } }
+.sc-rick { animation: scRick 22s linear infinite; }
+@keyframes scRick { from { translate: -200px 0; } to { translate: 1500px 0; } }
+
+/* the comic */
+.cs { position: absolute; right: clamp(20px, 7vw, 130px); top: calc(50% + 30px); z-index: 3; width: clamp(320px, 31vw, 430px);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  transform: translateY(-50%) rotate(-1.2deg) rotateY(calc(var(--mx, 0) * 6deg)); transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+  opacity: calc(1 - var(--sp, 0) * 1.3); }
+.cs-book { position: relative; width: 100%; padding: 10px; border-radius: 10px; background: #FFFDF6; border: 4px solid #1E1B3A;
+  box-shadow: 10px 10px 0 #1E1B3A, 0 30px 60px -20px rgba(30, 27, 58, .45); }
+.cs-book::before { content: ""; position: absolute; inset: 6px; pointer-events: none; border-radius: 6px;
+  background: radial-gradient(#1E1B3A 1px, transparent 1.2px) 0 0 / 7px 7px; opacity: .06; }
+.cs-cap { position: relative; z-index: 2; margin: -26px 0 8px -22px; width: max-content; max-width: calc(100% + 10px); padding: 7px 12px 8px;
+  background: #FFE27A; border: 3px solid #1E1B3A; box-shadow: 4px 4px 0 #1E1B3A; transform: rotate(-2deg); animation: csCap .45s cubic-bezier(.2, .9, .3, 1.3) both; }
+.cs-cap p { margin: 2px 0 0; font: 700 15px/1.3 'Comic Neue', 'Comic Sans MS', Inter, sans-serif; color: #1E1B3A; }
+.cs-cap p.bn { font-family: 'Hind Siliguri', sans-serif; font-weight: 700; }
+.cs-num { display: inline-block; padding: 1px 7px; border-radius: 4px; background: #1E1B3A; color: #FFE27A; font: 800 10.5px/1.6 Inter, sans-serif; letter-spacing: .08em; }
+@keyframes csCap { from { opacity: 0; transform: rotate(-8deg) scale(.7); } }
+.cs-art { display: block; width: 100%; height: auto; border: 3px solid #1E1B3A; border-radius: 4px; background: #fff; animation: csIn .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes csIn { from { opacity: 0; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0); } }
+.cs-tap { position: absolute; top: 60px; bottom: 10px; width: 35%; background: none; border: 0; cursor: pointer; z-index: 3; }
+.cs-tap.l { left: 0; cursor: w-resize; } .cs-tap.r { right: 0; cursor: e-resize; }
+
+.cs-nav { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 999px; background: #fff; border: 3px solid #1E1B3A; box-shadow: 4px 4px 0 #1E1B3A; }
+.cs-nav > button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: #FFE27A; color: #1E1B3A; font-size: 20px; font-weight: 900; line-height: 1; cursor: pointer; }
+.cs-nav > button:hover { background: #F2C14E; }
+.cs-dots { display: flex; gap: 6px; }
+.cs-dots button { position: relative; width: 12px; height: 12px; padding: 0; border-radius: 999px; border: 2px solid #1E1B3A; background: #fff; cursor: pointer; overflow: hidden; transition: width .3s; }
+.cs-dots button.seen { background: #E64BD2; }
+.cs-dots button.on { width: 34px; }
+.cs-dots button i { position: absolute; inset: 0; background: #E64BD2; transform-origin: left; animation: csBar linear both; }
+@keyframes csBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* characters & props */
+.cs-person { animation: csBob 2.4s ease-in-out infinite; transform-box: fill-box; }
+@keyframes csBob { 50% { transform: translateY(-3px); } }
+.cs-eyes { animation: csBlink 4s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes csBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.cs-shake { animation: csShake .5s 1.1s ease-in-out 2; }
+@keyframes csShake { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+.cs-jump { animation: csJump .9s ease-in-out infinite; }
+@keyframes csJump { 50% { transform: translateY(-22px); } }
+.cs-tear { animation: csTear 1.8s ease-in infinite; }
+@keyframes csTear { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(16px); } }
+.cs-say { animation: csPop .4s var(--d, 0s) cubic-bezier(.2, .9, .3, 1.4) both; }
+@keyframes csPop { from { opacity: 0; transform: scale(.3); } }
+.cs-drop { animation: csRain .8s linear infinite; animation-delay: calc(var(--i) * -.13s); }
+@keyframes csRain { from { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(150px); opacity: 0; } }
+.cs-cloud { animation: csDrift 3s ease-in-out infinite; }
+@keyframes csDrift { 50% { transform: translateX(-6px); } }
+.cs-swing { transform-origin: 111px 102px; animation: csSwing 2.4s ease-in-out infinite; }
+@keyframes csSwing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(5deg); } }
+.cs-draw { stroke-dasharray: 160; animation: csDraw 1.4s .3s ease-out both; }
+@keyframes csDraw { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } }
+.cs-star { animation: csTwinkle 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * .3s); }
+@keyframes csTwinkle { 50% { opacity: .2; } }
+.cs-glow { animation: csGlow 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes csGlow { 50% { transform: scale(1.15); opacity: .3; } }
+.cs-bulb { animation: csBulb .5s 1.2s cubic-bezier(.2, .9, .3, 1.5) both, csFlick 1.2s 1.8s infinite; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes csBulb { from { opacity: 0; transform: scale(0); } }
+@keyframes csFlick { 50% { opacity: .75; } }
+.cs-post { animation: csPostIn .6s .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes csPostIn { from { opacity: 0; transform: translate(196px, 90px) scale(.6); } }
+.cs-pop { animation: csPop .5s .3s cubic-bezier(.2, .9, .3, 1.4) both; transform-box: fill-box; transform-origin: center bottom; }
+.cs-spark { animation: csSpark 1.4s ease-in-out infinite; animation-delay: calc(var(--i) * .35s); transform-box: fill-box; transform-origin: center; }
+@keyframes csSpark { 0%, 100% { opacity: 0; scale: .4; } 50% { opacity: 1; scale: 1.1; } }
+.cs-note { animation: csPop .4s cubic-bezier(.2, .9, .3, 1.4) both; animation-delay: calc(.4s + var(--i) * .35s); transform-box: fill-box; transform-origin: center; }
+.cs-spot { animation: csSpot 3s ease-in-out infinite; transform-origin: 200px 0; }
+@keyframes csSpot { 50% { transform: rotate(4deg); } }
+.cs-bar { animation: csGrow .6s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(.3s + var(--i) * .2s); transform-box: fill-box; transform-origin: bottom; }
+@keyframes csGrow { from { transform: scaleY(0); } }
+.cs-rays { animation: csRays 12s linear infinite; transform-origin: 200px 140px; }
+@keyframes csRays { to { transform: rotate(30deg); } }
+.cs-mail { animation: csPostIn2 .6s .2s cubic-bezier(.2, .9, .3, 1.3) both; }
+@keyframes csPostIn2 { from { opacity: 0; transform: translate(222px, -60px) rotate(-12deg); } }
+.cs-conf { animation: csConf 2.4s linear infinite; animation-delay: calc(var(--i) * -.11s); }
+@keyframes csConf { from { transform: translateY(0) rotate(0); } to { transform: translateY(320px) rotate(540deg); } }
+
+@media (max-width: 1100px) { .cs { right: 2%; width: clamp(300px, 36vw, 380px); } }
+@media (max-width: 900px) {
+  .sc-hero.has-cartoon .sc-scene-wrap { opacity: .7; }
+  .sc-hero.has-cartoon .sc-hero-copy { order: 1; }
+  .cs { order: 2; position: relative; right: auto; top: auto; transform: rotate(-1deg); width: min(420px, calc(100% - 36px)); margin: 40px auto 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cs *, .cs, .sc-cartoon * { animation: none !important; } }

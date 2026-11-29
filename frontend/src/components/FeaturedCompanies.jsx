@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useLang } from "../i18n";
 
@@ -129,6 +129,8 @@ function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
 }
 
 function Tile({ c, L }) {
+  const nav = useNavigate();
+  const go = () => nav(`/jobs?company=${encodeURIComponent(c.slug)}`);
   const [src, setSrc] = useState(() => (c.logo || ""));
   const [failed, setFailed] = useState(false);
 
@@ -145,6 +147,10 @@ function Tile({ c, L }) {
       className="fc-tile"
       style={{ "--c": c.color || "#FFC23D" }}
       title={`${c.name} — ${c.industry || "Corporate Office"}`}
+      role="link"
+      tabIndex={0}
+      onClick={go}
+      onKeyDown={(e) => { if (e.key === "Enter") go(); }}
     >
       {c.careers_url && (
         <a
@@ -169,7 +175,6 @@ function Tile({ c, L }) {
         ) : (
           <span className="fc-mono">
             <i>{initials(c.name)}</i>
-            <b>{clean(c.name)}</b>
           </span>
         )}
       </div>
@@ -181,6 +186,7 @@ function Tile({ c, L }) {
             target="_blank"
             rel="noopener noreferrer"
             className="fc-action-btn fc-action-portal"
+            onClick={(e) => e.stopPropagation()}
           >
             <span>{L ? "অফিসিয়াল পোর্টাল" : "Official Portal"}</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -188,7 +194,7 @@ function Tile({ c, L }) {
             </svg>
           </a>
         )}
-        <Link to={`/jobs?q=${encodeURIComponent(clean(c.name))}`} className="fc-action-btn fc-action-jobs">
+        <Link to={`/jobs?company=${encodeURIComponent(c.slug)}`} className="fc-action-btn fc-action-jobs" onClick={(e) => e.stopPropagation()}>
           {c.open_jobs > 0 ? (L ? `${c.open_jobs}টি পদ` : `${c.open_jobs} roles`) : (L ? "পদ দেখুন" : "View jobs")}
         </Link>
       </div>
@@ -272,7 +278,7 @@ function CorpCard({ c, L }) {
           </a>
         ) : null}
 
-        <Link to={`/jobs?q=${encodeURIComponent(clean(c.name))}`} className="fc-btn-view-jobs">
+        <Link to={`/jobs?company=${encodeURIComponent(c.slug)}`} className="fc-btn-view-jobs">
           {L ? "সার্কুলার দেখুন →" : "View Jobs →"}
         </Link>
       </div>
@@ -663,7 +669,7 @@ export default function FeaturedCompanies() {
             <span>
               {showDirectory
                 ? (L ? "মারকি ভিউতে ফিরে যান" : "Collapse Directory")
-                : (L ? "🏢 সবগুলো ৩০+ কোম্পানি দেখুন" : "🏢 Explore All 30+ Corporate Portals")}
+                : (L ? `🏢 সবগুলো ${list.length}টি কোম্পানি দেখুন` : `🏢 Explore all ${list.length} companies`)}
             </span>
           </button>
         </div>
