@@ -19,7 +19,8 @@ STATUS_LABEL = dict(JobApplication.STATUS)
 
 
 def _logo(request, c):
-    return request.build_absolute_uri(c.logo.url) if c.logo else ""
+    from .logos import logo_url
+    return logo_url(c, request)
 
 
 def _job(request, j):

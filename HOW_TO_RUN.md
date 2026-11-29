@@ -128,3 +128,18 @@ add that company here instead.
 
 **Live dashboard:** `/me` polls `GET /api/jobs/live/` every 15 s — new jobs, internships, application status, network,
 pitch and import status show up without reloading.
+
+
+## Bdjobs / NextJobz / other job sites (v6)
+
+Copying another job site's listings without permission breaks its terms, so Sonarhorin does **not** scrape Bdjobs or
+NextJobz. Instead there is a **Job feeds** section in the admin (Admin → Jobs → Job feeds):
+
+1. Ask the site (or a university career office / employer) for a jobs feed — RSS, Atom or JSON Feed — and permission to show it.
+2. Add the feed URL, tick **permission confirmed** and note where the permission comes from.
+3. Jobs are imported every hour with the same fresher (≤ 1 year) and Bangladesh rules, closed when they leave the feed,
+   and every job links back to the original posting.
+
+**Featured companies & logos:** the home page strip lists every real company in the database (no demo rows). Clicking a
+company opens `/jobs?company=<slug>`. Logos are the company's own: the file downloaded from its website, or until then its
+site icon via Google's favicon service. Nothing is drawn.

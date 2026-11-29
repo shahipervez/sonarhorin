@@ -156,3 +156,25 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.job} ({self.status})"
+
+
+class JobFeed(models.Model):
+    """A job feed (RSS / Atom / JSON Feed) that a job site or employer has GIVEN us permission to use —
+    e.g. a partner feed from Bdjobs, NextJobz or a university career office. Jobs keep a link back to the source.
+    Imported only while `permission_confirmed` is ticked: copying a site's listings without its permission breaks its terms."""
+    KINDS = [("auto", "Detect"), ("rss", "RSS / Atom"), ("json", "JSON Feed")]
+    name = models.CharField(max_length=80, help_text="Shown on each job as 'via <name>', e.g. Bdjobs, NextJobz.")
+    url = models.URLField(max_length=500)
+    kind = models.CharField(max_length=6, choices=KINDS, default="auto")
+    enabled = models.BooleanField(default=True)
+    permission_confirmed = models.BooleanField(default=False, help_text="Tick only when the site's terms or a written agreement allow "
+                                               "showing its jobs here. Nothing is imported until this is ticked.")
+    permission_note = models.CharField(max_length=300, blank=True, help_text="Where the permission comes from (agreement, e-mail, terms URL).")
+    default_company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.SET_NULL, related_name="feeds",
+                                        help_text="Use when the whole feed belongs to one employer.")
+    last_run = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    last_stats = models.CharField(max_length=200, blank=True)
+
+    def __str__(self):
+        return self.name

@@ -47,7 +47,7 @@ def _worker_loop():
         try:
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
-            boards = import_all()
+            boards = import_all() + _feeds()
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
             _maybe_linkedin(stats)
@@ -62,6 +62,16 @@ def _worker_loop():
 
         # Sleep until next scheduled cycle
         time.sleep(INTERVAL_MINUTES * 60)
+
+
+def _feeds():
+    """Permitted job-site feeds (Bdjobs / NextJobz / university career offices…) — see models.JobFeed."""
+    try:
+        from apps.jobs.feeds import import_all_feeds
+        return import_all_feeds()
+    except Exception as e:
+        log.error("feed import failed: %s", e)
+        return []
 
 
 def _maybe_linkedin(stats, force=False, **kw):
@@ -103,7 +113,7 @@ def trigger_immediate_scrape(queries=None, limit=8, fetch_details=False):
         _IS_RUNNING = True
     try:
         from apps.jobs.ats import import_all
-        boards = import_all()
+        boards = import_all() + _feeds()
         stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                  "closed": sum(b["closed"] for b in boards), "boards": boards}
         _maybe_linkedin(stats, force=True, queries=queries, limit=limit, fetch_details=fetch_details)

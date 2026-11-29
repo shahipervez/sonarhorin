@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AutoApplySettings, Company, Job, JobApplication
+from .models import AutoApplySettings, Company, Job, JobApplication, JobFeed
 
 
 @admin.register(Company)
@@ -62,3 +62,19 @@ class JobApplicationAdmin(admin.ModelAdmin):
 class AutoApplySettingsAdmin(admin.ModelAdmin):
     list_display = ["user", "enabled", "max_per_day", "channels", "last_run"]
     list_filter = ["enabled"]
+
+
+@admin.register(JobFeed)
+class JobFeedAdmin(admin.ModelAdmin):
+    list_display = ["name", "url", "enabled", "permission_confirmed", "last_run", "last_stats", "last_error"]
+    list_filter = ["enabled", "permission_confirmed"]
+    readonly_fields = ["last_run", "last_stats", "last_error"]
+    actions = ["import_now"]
+
+    @admin.action(description="Import this feed now")
+    def import_now(self, request, queryset):
+        from .feeds import import_feed
+        for f in queryset:
+            s = import_feed(f)
+            msg = s["error"] or f"{s['created']} new, {s['updated']} updated, {s['closed']} closed"
+            self.message_user(request, f"{f.name}: {msg}")

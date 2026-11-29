@@ -11,11 +11,9 @@ class CompanyMini(serializers.ModelSerializer):
         fields = ["id", "name", "slug", "city", "industry", "color", "is_partner", "website", "careers_url", "logo"]
 
     def get_logo(self, c):
-        """Only a real logo downloaded from the company's own site (logos.py) — never a drawn placeholder."""
-        if not c.logo:
-            return ""
-        req = self.context.get("request")
-        return req.build_absolute_uri(c.logo.url) if req else c.logo.url
+        """Only the company's real logo / site icon (logos.logo_url) — never a drawn placeholder."""
+        from .logos import logo_url
+        return logo_url(c, self.context.get("request"))
 
 
 class JobSerializer(serializers.ModelSerializer):
