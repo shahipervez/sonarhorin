@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import Scribble from "../components/Scribble";
+import NetConstellation from "../components/NetConstellation";
+import { useAuth } from "../auth";
+import { useLang } from "../i18n";
 import { toast } from "../utils";
 
 const hue = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
@@ -8,7 +11,17 @@ const Av = ({ p, size = 40 }) => <span className="nav-av" style={{ width: size, 
 const when = (d) => { const t = new Date(d); const diff = (Date.now() - t) / 60000; return diff < 1 ? "now" : diff < 60 ? `${Math.floor(diff)}m` : diff < 1440 ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : t.toLocaleDateString(); };
 
 /** Page 2 · Network — connect with people from your university and major, chat 1:1 or in rooms. */
+const ICEBREAKERS = [
+  ["🙏", "Ask for a referral", "রেফারেল চাও", "Hi! I'm applying for a fresher role at your company. Would you be open to referring me or telling me how the hiring works there?"],
+  ["🎤", "Interview tips", "ইন্টারভিউ টিপস", "Hi! I have an interview coming up — could you share what the interview was like when you went through it?"],
+  ["☕", "10-min chat", "১০ মিনিট কথা", "Hi! Could we have a quick 10-minute chat about how you got your first job? I'd really appreciate it."],
+  ["🎉", "Congrats", "অভিনন্দন", "Congrats on the new role! 🎉 Wishing you the best — would love to stay in touch."],
+];
+
 export default function Network() {
+  const { user } = useAuth() || {};
+  const [lang] = useLang();
+  const L = lang === "bn" ? 1 : 0;
   const [ov, setOv] = useState(null);
   const [people, setPeople] = useState([]);
   const [q, setQ] = useState("");
@@ -67,6 +80,8 @@ export default function Network() {
             <p className="muted lead2">Chat with people from your university and major — referrals, interview stories, job leads.</p></div>
           <div className="net-stats"><b>{ov.connections}</b><span>connections</span>{ov.unread > 0 && <><b className="u">{ov.unread}</b><span>unread</span></>}</div>
         </div>
+        <NetConstellation me={user} threads={ov.threads} people={people} L={L} onOpen={openDm} onConnect={connect} />
+
         <div className="net-mtabs">{[["list", "Chats"], ["chat", "Conversation"], ["people", "People"]].map(([k, l]) => <button key={k} className={mView === k ? "on" : ""} onClick={() => setMView(k)}>{l}</button>)}</div>
 
         <div className={`net-grid m-${mView}`}>
@@ -116,6 +131,11 @@ export default function Network() {
                     );
                   })}
                 </div>
+                <div className="net-ice">
+                  {ICEBREAKERS.map(([ic, en, bn, msg]) => (
+                    <button key={en} type="button" onClick={() => setText(msg)} title={msg}>{ic} {L ? bn : en}</button>
+                  ))}
+                </div>
                 <form className="net-compose" onSubmit={send}>
                   <input value={text} onChange={(e) => setText(e.target.value)} placeholder={chat.kind === "room" ? `Message #${chat.id}…` : `Message ${chat.title.split(" ")[0]}…`} maxLength={2000} />
                   <button className="btn btn-ink sm" disabled={!text.trim()}>Send</button>
@@ -131,7 +151,13 @@ export default function Network() {
               {people.map((p) => (
                 <div key={p.id} className="person">
                   <Av p={p} size={44} />
-                  <span className="tx"><b>{p.full_name}</b><small>{p.major} · {p.university || "—"}{p.graduation_year ? ` '${String(p.graduation_year).slice(2)}` : ""}</small>{p.headline && <em>{p.headline}</em>}</span>
+                  <span className="tx"><b>{p.full_name}</b><small>{p.major} · {p.university || "—"}{p.graduation_year ? ` '${String(p.graduation_year).slice(2)}` : ""}</small>{p.headline && <em>{p.headline}</em>}
+                    <span className="net-why">
+                      {user?.university && p.university === user.university && <i className="uni">🎓 {L ? "একই ভার্সিটি" : "Same university"}</i>}
+                      {user?.major && p.major === user.major && <i className="major">📚 {L ? "একই মেজর" : "Same major"}</i>}
+                      {user?.graduation_year && p.graduation_year && p.graduation_year < user.graduation_year && <i className="senior">⭐ {L ? "সিনিয়র" : "Senior"}</i>}
+                    </span>
+                  </span>
                   {p.state === "connected" ? <button className="btn btn-out sm" onClick={() => openDm(p)}>Message</button>
                     : p.state === "outgoing" ? <span className="small muted">Sent</span>
                     : p.state === "incoming" ? <button className="btn btn-lime sm" onClick={() => connect(p)}>Accept</button>

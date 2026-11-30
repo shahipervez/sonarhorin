@@ -50,6 +50,7 @@ export default function Painter() {
     let raf, s = performance.now();
     const loop = (n) => {
       raf = requestAnimationFrame(loop);
+      if (!ref.current) return;
       const r = ref.current.getBoundingClientRect();
       if (r.bottom < 0 || r.top > innerHeight) return;
       const v = reduce ? 1 : clamp(-r.top / (r.height - innerHeight));

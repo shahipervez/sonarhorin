@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useLang } from "../i18n";
 
@@ -102,16 +102,23 @@ const ROLE_CATEGORIES = [
 
 function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
   const slug = company?.slug;
-  const [src, setSrc] = useState(() => (company?.logo || ""));
+  const initialLogo = company?.logo || (slug ? `/logos/${slug}.svg` : "");
+  const [src, setSrc] = useState(() => initialLogo);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setSrc(company?.logo || "");
+    setSrc(company?.logo || (slug ? `/logos/${slug}.svg` : ""));
     setFailed(false);
   }, [slug, company?.logo]);
 
-  // only the real logo from the API; if it fails we show the name instead
-  const handleErr = () => setFailed(true);
+  const handleErr = () => {
+    // If media/remote failed, fallback to local clean SVG
+    if (slug && src !== `/logos/${slug}.svg`) {
+      setSrc(`/logos/${slug}.svg`);
+    } else {
+      setFailed(true);
+    }
+  };
 
   if (!src || failed) {
     return (
@@ -129,22 +136,34 @@ function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
 }
 
 function Tile({ c, L }) {
-  const [src, setSrc] = useState(() => (c.logo || ""));
+  const nav = useNavigate();
+  const go = () => nav(`/jobs?company=${encodeURIComponent(c.slug)}`);
+  const initialLogo = c.logo || (c.slug ? `/logos/${c.slug}.svg` : "");
+  const [src, setSrc] = useState(() => initialLogo);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setSrc(c.logo || "");
+    setSrc(c.logo || (c.slug ? `/logos/${c.slug}.svg` : ""));
     setFailed(false);
   }, [c.slug, c.logo]);
 
-  // only the real logo from the API; if it fails we show the name instead
-  const handleErr = () => setFailed(true);
+  const handleErr = () => {
+    if (c.slug && src !== `/logos/${c.slug}.svg`) {
+      setSrc(`/logos/${c.slug}.svg`);
+    } else {
+      setFailed(true);
+    }
+  };
 
   return (
     <div
       className="fc-tile"
       style={{ "--c": c.color || "#FFC23D" }}
       title={`${c.name} — ${c.industry || "Corporate Office"}`}
+      role="link"
+      tabIndex={0}
+      onClick={go}
+      onKeyDown={(e) => { if (e.key === "Enter") go(); }}
     >
       {c.careers_url && (
         <a
@@ -169,7 +188,6 @@ function Tile({ c, L }) {
         ) : (
           <span className="fc-mono">
             <i>{initials(c.name)}</i>
-            <b>{clean(c.name)}</b>
           </span>
         )}
       </div>
@@ -181,6 +199,7 @@ function Tile({ c, L }) {
             target="_blank"
             rel="noopener noreferrer"
             className="fc-action-btn fc-action-portal"
+            onClick={(e) => e.stopPropagation()}
           >
             <span>{L ? "অফিসিয়াল পোর্টাল" : "Official Portal"}</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -188,7 +207,7 @@ function Tile({ c, L }) {
             </svg>
           </a>
         )}
-        <Link to={`/jobs?q=${encodeURIComponent(clean(c.name))}`} className="fc-action-btn fc-action-jobs">
+        <Link to={`/jobs?company=${encodeURIComponent(c.slug)}`} className="fc-action-btn fc-action-jobs" onClick={(e) => e.stopPropagation()}>
           {c.open_jobs > 0 ? (L ? `${c.open_jobs}টি পদ` : `${c.open_jobs} roles`) : (L ? "পদ দেখুন" : "View jobs")}
         </Link>
       </div>
@@ -204,16 +223,22 @@ function Tile({ c, L }) {
 }
 
 function CorpCard({ c, L }) {
-  const [src, setSrc] = useState(() => (c.logo || ""));
+  const initialLogo = c.logo || (c.slug ? `/logos/${c.slug}.svg` : "");
+  const [src, setSrc] = useState(() => initialLogo);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setSrc(c.logo || "");
+    setSrc(c.logo || (c.slug ? `/logos/${c.slug}.svg` : ""));
     setFailed(false);
   }, [c.slug, c.logo]);
 
-  // only the real logo from the API; if it fails we show the name instead
-  const handleErr = () => setFailed(true);
+  const handleErr = () => {
+    if (c.slug && src !== `/logos/${c.slug}.svg`) {
+      setSrc(`/logos/${c.slug}.svg`);
+    } else {
+      setFailed(true);
+    }
+  };
 
   return (
     <div className="fc-card" style={{ "--c": c.color || "#FFC23D" }}>
@@ -272,7 +297,7 @@ function CorpCard({ c, L }) {
           </a>
         ) : null}
 
-        <Link to={`/jobs?q=${encodeURIComponent(clean(c.name))}`} className="fc-btn-view-jobs">
+        <Link to={`/jobs?company=${encodeURIComponent(c.slug)}`} className="fc-btn-view-jobs">
           {L ? "সার্কুলার দেখুন →" : "View Jobs →"}
         </Link>
       </div>
@@ -663,7 +688,7 @@ export default function FeaturedCompanies() {
             <span>
               {showDirectory
                 ? (L ? "মারকি ভিউতে ফিরে যান" : "Collapse Directory")
-                : (L ? "🏢 সবগুলো ৩০+ কোম্পানি দেখুন" : "🏢 Explore All 30+ Corporate Portals")}
+                : (L ? `🏢 সবগুলো ${list.length}টি কোম্পানি দেখুন` : `🏢 Explore all ${list.length} companies`)}
             </span>
           </button>
         </div>

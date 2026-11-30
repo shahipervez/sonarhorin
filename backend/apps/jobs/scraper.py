@@ -127,15 +127,23 @@ def extract_skills(title, text=""):
     return skills[:5]
 
 
-def fetch_url(url, timeout=12):
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": random.choice(USER_AGENTS),
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9,bn;q=0.8",
-        },
-    )
+def fetch_url(url, timeout=14):
+    import time
+    time.sleep(random.uniform(1.2, 2.5))
+    headers = {
+        "User-Agent": random.choice(USER_AGENTS),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,bn;q=0.8",
+        "Sec-Ch-Ua": '"Chromium";v="124", "Google Chrome";v="124"',
+        "Sec-Ch-Ua-Mobile": "?0",
+        "Sec-Ch-Ua-Platform": '"macOS"',
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "none",
+        "Sec-Fetch-User": "?1",
+        "Upgrade-Insecure-Requests": "1",
+    }
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", "ignore")
 
@@ -263,7 +271,7 @@ def scrape_linkedin_bangladesh(keywords="Fresher", max_items=15, fetch_details=T
 
 
 def auto_post_jobs(jobs_data):
-    """Takes a list of parsed job dictionaries, auto-creates Companies, and saves Jobs into SQLite."""
+    """Takes a list of parsed job dictionaries, auto-creates or matches Companies, and saves Jobs into SQLite."""
     created_count = 0
     updated_count = 0
     saved_jobs = []
@@ -272,27 +280,39 @@ def auto_post_jobs(jobs_data):
         try:
             with transaction.atomic():
                 comp_name = item["company_name"].strip()[:140]
-                slug = slugify(comp_name)[:150] or f"comp-{random.randint(1000, 9999)}"
 
-                # Determine industry
-                title_lower = item["title"].lower()
-                industry = "Software & IT" if any(k in title_lower for k in ["software", "developer", "data", "qa", "tech"]) else \
-                           "Fintech & Banking" if any(k in title_lower for k in ["pay", "bank", "finance", "audit"]) else \
-                           "Media & Communications" if any(k in title_lower for k in ["media", "writer", "content", "social"]) else \
-                           "Corporate / Commercial"
+                # Smart matching with existing registered companies
+                comp = Company.objects.filter(name__iexact=comp_name).first()
+                if not comp:
+                    clean_n = re.sub(r"\b(ltd\.?|limited|plc\.?|corp\.?|corporation|group|technologies|systems|bangladesh)\b", "", comp_name, flags=re.I).strip()
+                    if len(clean_n) >= 3:
+                        comp = Company.objects.filter(name__icontains=clean_n).first()
 
-                color = random.choice(BRAND_COLORS)
-                comp, _ = Company.objects.get_or_create(
-                    name=comp_name,
-                    defaults={
-                        "slug": slug,
-                        "city": item["location"].split(",")[0].strip()[:60] or "Dhaka",
-                        "industry": industry,
-                        "color": color,
-                        "is_partner": False,
-                        "careers_url": item["apply_url"] or "",
-                    },
-                )
+                if not comp:
+                    slug = slugify(comp_name)[:150] or f"comp-{random.randint(1000, 9999)}"
+                    title_lower = item["title"].lower()
+                    industry = "Software & IT" if any(k in title_lower for k in ["software", "developer", "data", "qa", "tech"]) else \
+                               "Fintech & Banking" if any(k in title_lower for k in ["pay", "bank", "finance", "audit"]) else \
+                               "Media & Communications" if any(k in title_lower for k in ["media", "writer", "content", "social"]) else \
+                               "Corporate / Commercial"
+
+                    color = random.choice(BRAND_COLORS)
+                    comp, _ = Company.objects.get_or_create(
+                        name=comp_name,
+                        defaults={
+                            "slug": slug,
+                            "city": item["location"].split(",")[0].strip()[:60] or "Dhaka",
+                            "industry": industry,
+                            "color": color,
+                            "is_partner": False,
+                            "careers_url": item["apply_url"] or "",
+                        },
+                    )
+
+                # Ensure company has logo if available
+                if not comp.logo:
+                    from apps.jobs.logos import logo_url
+                    logo_url(comp)
 
                 job_defaults = {
                     "title": item["title"][:160],
@@ -306,9 +326,9 @@ def auto_post_jobs(jobs_data):
                     "description": item["description"][:5000],
                     "requirements": item["requirements"],
                     "apply_channel": "portal",
-                    "apply_url": item["apply_url"],
+                    "apply_url": item["apply_url"] or comp.careers_url,
                     "source": "import",
-                    "source_url": item["apply_url"],
+                    "source_url": item["apply_url"] or comp.careers_url,
                     "deadline": item["deadline"],
                     "is_active": True,
                     "posted_at": item["posted_at"],
@@ -340,7 +360,17 @@ def auto_post_jobs(jobs_data):
 def run_scraper(queries=None, limit_per_query=8, fetch_details=True):
     """Full workflow: Scrapes multiple BD job tracks, deduplicates, and posts to Sonarhorin."""
     if not queries:
-        queries = ["Fresher Bangladesh", "Internship Bangladesh", "Trainee Bangladesh", "Junior Software Engineer Bangladesh"]
+        queries = [
+            "Fresher Bangladesh",
+            "Internship Bangladesh",
+            "Trainee Bangladesh",
+            "Junior Software Engineer Bangladesh",
+            "Management Trainee Bangladesh",
+            "Bank Trainee Officer Bangladesh",
+            "Textile Merchandiser Bangladesh",
+            "Engineering Trainee Bangladesh",
+            "Business Development Executive Bangladesh",
+        ]
 
     all_jobs = []
     seen_ids = set()

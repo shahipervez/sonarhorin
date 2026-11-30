@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
+  <rect width="240" height="80" rx="12" fill="#FFFFFF"/>
+  <g transform="translate(18, 16)">
+    <rect width="46" height="46" rx="10" fill="#FF6B00"/>
+    <!-- Tiger IT stylized T mark -->
+    <path d="M12 14 L34 14 L34 22 L26 22 L26 34 L20 34 L20 22 L12 22 Z" fill="#FFFFFF"/>
+    <polygon points="26,22 34,22 30,30" fill="#000000"/>
+    <polygon points="12,14 18,20 12,20" fill="#000000"/>
+    <circle cx="32" cy="32" r="3" fill="#FFFFFF"/>
+  </g>
+  <text x="74" y="40" font-family="'Inter',-apple-system,sans-serif" font-size="22" font-weight="900" fill="#222222" letter-spacing="-0.5">Tiger<tspan fill="#FF6B00">IT</tspan></text>
+  <text x="75" y="55" font-family="'Inter',-apple-system,sans-serif" font-size="8.5" font-weight="700" fill="#888888" letter-spacing="1">BANGLADESH</text>
+</svg>

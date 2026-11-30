@@ -11,11 +11,9 @@ class CompanyMini(serializers.ModelSerializer):
         fields = ["id", "name", "slug", "city", "industry", "color", "is_partner", "website", "careers_url", "logo"]
 
     def get_logo(self, c):
-        """Only a real logo downloaded from the company's own site (logos.py) — never a drawn placeholder."""
-        if not c.logo:
-            return ""
-        req = self.context.get("request")
-        return req.build_absolute_uri(c.logo.url) if req else c.logo.url
+        """Only the company's real logo / site icon (logos.logo_url) — never a drawn placeholder."""
+        from .logos import logo_url
+        return logo_url(c, self.context.get("request"))
 
 
 class JobSerializer(serializers.ModelSerializer):
@@ -24,11 +22,19 @@ class JobSerializer(serializers.ModelSerializer):
     job_type_label = serializers.CharField(source="get_job_type_display", read_only=True)
     major_list = serializers.ListField(read_only=True)
     my_status = serializers.SerializerMethodField()
+    category = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
         fields = ["id", "title", "company", "location", "remote", "job_type", "job_type_label", "major_list", "experience_max_years",
-                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "my_status"]
+                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "my_status",
+                  "category"]
+
+    def get_category(self, j):
+        from .categories import LABELS, categorize
+        cid = categorize(j)
+        en, bn = LABELS.get(cid, ("Other roles", "অন্যান্য"))
+        return {"id": cid, "en": en, "bn": bn}
 
     def get_channel(self, j):
         return j.effective_channel()
