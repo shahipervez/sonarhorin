@@ -53,3 +53,37 @@ class Message(models.Model):
 
     def __str__(self):
         return f"{self.sender} → {self.recipient or '#' + self.room}: {self.text[:40]}"
+
+
+class Post(models.Model):
+    """A LinkedIn-style feed post: wins, job leads, questions, tips."""
+    KINDS = [("update", "Update"), ("win", "Got a job / win"), ("lead", "Job lead"), ("question", "Question"), ("tip", "Tip")]
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posts")
+    kind = models.CharField(max_length=10, choices=KINDS, default="update")
+    text = models.TextField(max_length=3000)
+    link = models.URLField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    hidden = models.BooleanField(default=False, help_text="Hide abusive posts")
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class PostLike(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="post_likes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["post", "user"], name="uniq_post_like")]
+
+
+class PostComment(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="post_comments")
+    text = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    hidden = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["id"]

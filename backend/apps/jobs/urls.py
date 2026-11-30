@@ -10,6 +10,7 @@ urlpatterns = [
     path("scraper/status/", views.ScraperStatusView.as_view()),
     path("scrape/", views.ScraperTriggerView.as_view()),
     path("live/", LiveDashboardView.as_view()),
+    path("logo/<slug:slug>/", views.company_logo),
     path("matches/", views.MatchesView.as_view()),
     path("apply-bulk/", views.BulkApplyView.as_view()),
     path("auto-apply/", views.AutoApplyView.as_view()),

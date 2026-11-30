@@ -15,12 +15,26 @@ class CompanyAdmin(admin.ModelAdmin):
     actions = ["import_now", "fetch_logo"]
     fieldsets = [
         (None, {"fields": ["name", "slug", "website", "careers_url", "industry", "city", "color", "featured", "is_partner", "apply_email", "employer_users"]}),
-        ("Logo (real only)", {"fields": ["logo", "logo_source"]}),
+        ("Logo (real only)", {"fields": ["logo", "logo_source"], "description":
+            "Upload the company's official logo file (from its website or press kit) — never a redrawn copy. "
+            "Leave empty and Sonarhorin downloads it from the company's website."}),
         ("Automatic job import", {"fields": ["ats", "ats_slug", "auto_import", "bd_only", "last_imported_at", "import_error"]}),
         ("One-click apply (company's own key)", {"fields": ["ats_api_key"], "description":
             "Greenhouse: Job Board API key (Configure → Dev Center → API Credentials). Lever: postings API key "
             "(Settings → Integrations → API). With a key, candidates apply in one click and the application lands in the company's ATS."}),
     ]
+
+    def save_model(self, request, obj, form, change):
+        """An uploaded official logo is also stored in the database so it survives redeploys."""
+        if "logo" in form.changed_data and obj.logo:
+            from .logos import MIME, _usable
+            f = form.cleaned_data["logo"]
+            data = f.read()
+            ext = _usable(data, getattr(f, "content_type", "") or "")
+            if ext:
+                obj.logo_blob, obj.logo_mime, obj.logo_source = data, MIME.get(ext, "image/png"), "uploaded in admin"
+            f.seek(0)
+        super().save_model(request, obj, form, change)
 
     @admin.display(boolean=True, description="1-click")
     def one_click(self, c):

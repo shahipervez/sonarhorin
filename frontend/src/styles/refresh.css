@@ -1045,3 +1045,4 @@
 .ex8-brand-tagline { font-size: 10.5px !important; letter-spacing: .3em !important; }
 .ex8-dynamic-gate .ex8-headline { font-size: clamp(15px, 1.45vw, 21px) !important; letter-spacing: .02em !important; }
 .ex8-dynamic-gate .ex8-headline-wrap { margin: 2px 0 10px !important; }
+.gal-job-logo{position:relative}.gal-job-logo img{position:absolute;inset:0}

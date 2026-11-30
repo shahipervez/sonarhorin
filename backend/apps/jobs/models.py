@@ -37,6 +37,9 @@ class Company(models.Model):
     ats_api_key = models.CharField(max_length=200, blank=True, help_text="SECRET. Given by the company (Greenhouse Job Board API key "
                                    "or Lever postings key) so candidates can apply in one click from Sonarhorin. Never exposed by the API.")
     last_imported_at = models.DateTimeField(null=True, blank=True)
+    logo_blob = models.BinaryField(null=True, blank=True, editable=False,
+                                   help_text="The real logo's bytes, kept in the database so it survives restarts/redeploys.")
+    logo_mime = models.CharField(max_length=40, blank=True, editable=False)
     website_lookup_at = models.DateTimeField(null=True, blank=True, help_text="When we last looked up the official website on Wikidata.")
     import_error = models.CharField(max_length=300, blank=True)
     logo_source = models.URLField(max_length=500, blank=True, help_text="Where the real logo was downloaded from (company site / favicon).")

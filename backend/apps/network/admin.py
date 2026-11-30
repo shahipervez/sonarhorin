@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Connection, Message
+from .models import Connection, Message, Post, PostComment
 
 
 @admin.register(Connection)
@@ -16,3 +16,17 @@ class MessageAdmin(admin.ModelAdmin):
     list_filter = ("room", "hidden")
     list_editable = ("hidden",)
     search_fields = ("text", "sender__email")
+
+
+@admin.register(Post)
+class PostAdmin(admin.ModelAdmin):
+    list_display = ["id", "author", "kind", "text", "created_at", "hidden"]
+    list_filter = ["kind", "hidden"]
+    list_editable = ["hidden"]
+    search_fields = ["text", "author__email"]
+
+
+@admin.register(PostComment)
+class PostCommentAdmin(admin.ModelAdmin):
+    list_display = ["id", "post", "author", "text", "hidden"]
+    list_editable = ["hidden"]

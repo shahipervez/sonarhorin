@@ -70,7 +70,7 @@ def _company_upkeep():
     try:
         from apps.jobs.wikidata import fetch_missing_logos, fill_missing_websites
         sites = fill_missing_websites(limit=20)
-        logos = fetch_missing_logos(limit=25)
+        logos = fetch_missing_logos(limit=60)
         log.info("company upkeep: %s websites found, %s logos saved", len(sites), logos)
     except Exception as e:
         log.error("company upkeep failed: %s", e)

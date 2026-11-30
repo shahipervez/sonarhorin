@@ -22,6 +22,7 @@ IMG_RX = re.compile(r"<img\b[^>]*>", re.I)
 META_RX = re.compile(r"<meta\b[^>]*(?:property|name)=[\"']og:logo[\"'][^>]*>", re.I)
 ATTR_RX = re.compile(r"""(\w[\w-]*)\s*=\s*["']([^"']*)["']""")
 MIN_PX = 48
+MIME = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".ico": "image/x-icon"}
 
 
 def fetch_bytes(url, timeout=12, limit=2_000_000):
@@ -101,31 +102,24 @@ def fetch_real_logo(company, extra_urls=(), fetch=None):
         ext = _usable(blob, ctype or "")
         if not ext:
             continue
-        company.logo.save(f"{company.slug}{ext}", ContentFile(blob), save=False)
+        try:
+            company.logo.save(f"{company.slug}{ext}", ContentFile(blob), save=False)
+        except Exception as exc:  # read-only / ephemeral disk — the DB copy below is what we serve
+            log.info("could not write logo file for %s: %s", company, exc)
+        company.logo_blob = blob
+        company.logo_mime = MIME.get(ext, "image/png")
         company.logo_source = url[:500]
-        company.save(update_fields=["logo", "logo_source"])
+        company.save(update_fields=["logo", "logo_blob", "logo_mime", "logo_source"])
         return True
     return False
 
 
 def logo_url(company, request=None):
-    """URL of the company's REAL logo: authentic SVG/PNG or downloaded site logo."""
-    if company.logo:
-        return request.build_absolute_uri(company.logo.url) if request else company.logo.url
-
-    # Check local media directory for matching logo
-    import os
-    from django.conf import settings
-    media_dir = os.path.join(settings.MEDIA_ROOT, "logos")
-    if os.path.isdir(media_dir):
-        for ext in (".svg", ".png", ".jpg", ".webp"):
-            filename = f"{company.slug}{ext}"
-            if os.path.exists(os.path.join(media_dir, filename)):
-                rel_path = f"logos/{filename}"
-                company.logo = rel_path
-                company.save(update_fields=["logo"])
-                return request.build_absolute_uri(company.logo.url) if request else company.logo.url
-
+    """URL of the company's REAL logo — downloaded from its own website and served from our DB
+    (/api/jobs/logo/<slug>/), or until then the company's own site icon. Never a drawn imitation."""
+    if company.logo_blob:
+        path = f"/api/jobs/logo/{company.slug}/?v={len(company.logo_blob)}"
+        return request.build_absolute_uri(path) if request else path
     site = company.website or company.careers_url
     host = urllib.parse.urlsplit(site).netloc if site else ""
     if not host or host.endswith(".example"):

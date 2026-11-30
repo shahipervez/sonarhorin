@@ -27,7 +27,7 @@ class JobSerializer(serializers.ModelSerializer):
     class Meta:
         model = Job
         fields = ["id", "title", "company", "location", "remote", "job_type", "job_type_label", "major_list", "experience_max_years",
-                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "my_status",
+                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "source_url", "my_status",
                   "category"]
 
     def get_category(self, j):

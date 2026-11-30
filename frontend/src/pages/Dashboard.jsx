@@ -143,7 +143,7 @@ export default function Dashboard() {
                 {d.matches?.jobs?.length ? (
                   <div className="dm-list">{d.matches.jobs.slice(0, 4).map((j) => (
                     <Link key={j.id} to="/jobs" className="dm-row">{j.company.logo
-                      ? <img className="lg" src={j.company.logo} alt="" loading="lazy" />
+                      ? <img className="lg" src={j.company.logo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                       : <span className="lg" style={{ background: j.company.color }}>{j.company.name[0]}</span>}
                       <span className="tx"><b>{j.title}</b><small>{j.company.name} · {j.location} {money(j.salary_min, j.salary_max) && `· ${money(j.salary_min, j.salary_max)}`}</small></span>
                       <span className={`chbadge c-${j.channel}`}>{j.channel === "partner" || j.channel === "ats" ? "⚡ 1-click" : j.channel === "email" ? "✉️ Email" : "🔗 Portal"}</span></Link>

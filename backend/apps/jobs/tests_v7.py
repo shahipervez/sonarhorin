@@ -63,3 +63,22 @@ class CategoryLabelTests(TestCase):
         Job.objects.create(company=c, title="Store Assistant")
         got = {j["title"]: j["category"]["id"] for j in APIClient().get(f"/api/jobs/?company={c.slug}").json()["jobs"]}
         self.assertEqual(got, {"Delivery Rider": "delivery", "Junior Python Developer": "it", "Store Assistant": "business"})
+
+
+class LogoServingTests(TestCase):
+    def test_logo_saved_in_db_and_served(self):
+        import io
+        from PIL import Image
+        from rest_framework.test import APIClient
+        from .logos import fetch_real_logo, logo_url
+        buf = io.BytesIO(); Image.new("RGB", (180, 180), "red").save(buf, "PNG")
+        c = Company.objects.create(name="Logo Co", website="https://logo.example.com")
+        fake = lambda url: (b"<html><link rel='apple-touch-icon' href='/a.png'></html>", "text/html") if url.endswith(".com") else (buf.getvalue(), "image/png")
+        self.assertTrue(fetch_real_logo(c, fetch=fake))
+        c.refresh_from_db()
+        self.assertEqual(c.logo_mime, "image/png")
+        self.assertTrue(logo_url(c).startswith("/api/jobs/logo/logo-co/"))
+        r = APIClient().get("/api/jobs/logo/logo-co/")
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/png"))
+        self.assertIn("sandbox", r["Content-Security-Policy"])
+        self.assertEqual(APIClient().get("/api/jobs/logo/nope/").status_code, 404)

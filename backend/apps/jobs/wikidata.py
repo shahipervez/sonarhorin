@@ -82,7 +82,7 @@ def fetch_missing_logos(limit=25):
     from .logos import fetch_real_logo
     from .models import Company
     done = 0
-    for c in Company.objects.filter(logo="").exclude(website="").order_by("-featured", "name")[:limit]:
+    for c in Company.objects.filter(logo_blob__isnull=True).exclude(website="").order_by("-featured", "name")[:limit]:
         try:
             done += bool(fetch_real_logo(c))
         except Exception as exc:

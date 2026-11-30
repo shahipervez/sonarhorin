@@ -197,7 +197,8 @@ export default function GalaxyRail({ items, L, counts = {}, introT0, onGo }) {
                   <button type="button" key={j.id} className="gal-job" style={{ "--k": k }} onClick={() => nav(`/jobs?q=${encodeURIComponent(j.title)}`)}>
                     <span className="gal-job-star" aria-hidden="true">✦</span>
                     <span className="gal-job-logo" style={{ background: j.company?.color || cur.c }}>
-                      {j.company?.logo ? <img src={j.company.logo} alt="" /> : (j.company?.name || "?").slice(0, 2).toUpperCase()}
+                      {(j.company?.name || "?").slice(0, 2).toUpperCase()}
+                      {j.company?.logo && <img src={j.company.logo} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />}
                     </span>
                     <span className="gal-job-body">
                       <b>{j.title}</b>

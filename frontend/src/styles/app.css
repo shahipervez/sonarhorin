@@ -678,3 +678,24 @@ details.qa p{font-size:14px;margin-top:8px}
 .jb-cat h3{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:18px}
 .jb-cat h3 em{font-style:normal;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#FFF1C9;color:#8A5A00}
 .jb-cat h3::after{content:"";flex:1;height:1px;background:var(--line,#E8E4D8)}
+/* v8 — simple category pills + "More" popup (names only) */
+.cat-pills{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.cat-pill{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1.5px solid var(--line,#E8E4D8);background:#fff;font-weight:700;font-size:14.5px;color:var(--ink,#14141F);cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
+.cat-pill:hover{transform:translateY(-2px);border-color:var(--cat-color,#14141F)}
+.cat-pill.on{background:var(--cat-color,#14141F);border-color:var(--cat-color,#14141F);color:#fff}
+.cat-pill.more{border-style:dashed;color:var(--muted,#6B7280)}
+.cat-pop-bg{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(15,15,30,.45);backdrop-filter:blur(4px);animation:catFade .15s both}
+.cat-pop{width:min(560px,100%);max-height:80vh;overflow:auto;padding:18px;border-radius:22px;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.3);animation:catUp .25s cubic-bezier(.2,.9,.3,1.2) both}
+.cat-pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.cat-pop-head b{font-size:18px}
+.cat-pop-head button{width:34px;height:34px;border-radius:50%;border:0;background:#F3F1EA;cursor:pointer;font-size:15px}
+.cat-pop-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cat-pop-list button{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line,#E8E4D8);background:#FBFAF6;font-weight:700;font-size:14.5px;text-align:left;cursor:pointer;color:var(--ink,#14141F)}
+.cat-pop-list button:hover{border-color:var(--cat-color)}
+.cat-pop-list button.on{background:var(--cat-color);border-color:var(--cat-color);color:#fff}
+@keyframes catFade{from{opacity:0}}@keyframes catUp{from{opacity:0;transform:translateY(14px) scale(.97)}}
+@media (max-width:520px){.cat-pop-list{grid-template-columns:1fr}}
+.jc-apply{display:inline-flex;gap:6px;flex-wrap:wrap}
+.jc-apply a.btn{text-decoration:none}
+.jc-src{margin:8px 0 0;font-size:12px;color:var(--muted,#6B7280)}
+.jc-src a{color:#16794C;font-weight:700}

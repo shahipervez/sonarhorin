@@ -236,3 +236,17 @@ class FeaturedCompaniesView(APIView):
                 "website": c.website, "careers_url": c.careers_url, "logo": logo_url(c, request), "open_jobs": c.open_jobs,
                 "is_partner": c.is_partner, "featured": c.featured} for c in qs]
         return Response(out)
+
+
+def company_logo(request, slug):
+    """Serve a company's real logo from the database (public, cacheable). SVGs are sandboxed."""
+    from django.http import Http404, HttpResponse
+    c = Company.objects.filter(slug=slug).only("logo_blob", "logo_mime").first()
+    if not c or not c.logo_blob:
+        raise Http404
+    r = HttpResponse(bytes(c.logo_blob), content_type=c.logo_mime or "image/png")
+    r["Cache-Control"] = "public, max-age=604800"
+    r["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    r["X-Content-Type-Options"] = "nosniff"
+    r["Cross-Origin-Resource-Policy"] = "cross-origin"
+    return r

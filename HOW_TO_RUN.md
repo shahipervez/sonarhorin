@@ -157,3 +157,17 @@ site icon via Google's favicon service. Nothing is drawn.
   `python manage.py shell -c "from apps.jobs.wikidata import *; print(fill_missing_websites(200)); print(fetch_missing_logos(300))"`.
 - **Jobs per company, by category:** `/jobs?company=<slug>` groups the company's openings by category.
 - **LinkedIn / Bdjobs / nextjobz:** the jobs page links to the same search on those sites (their listings stay on their sites).
+
+
+## Authentic data only (v8)
+
+- **No invented jobs.** The `seed_real_corporate_openings` command (hand-written salaries, deadlines and descriptions) is
+  removed and migration `0012` deletes its jobs (`external_id` starting with `corp_`). Jobs come only from company job
+  boards/careers pages, permitted feeds, or employers/admins. Job cards show "Salary not listed" when a company didn't
+  publish one, link to the original posting, and "Apply on company site" opens the company's real application page.
+- **No drawn logos.** `frontend/public/logos/*.svg` (redrawn look-alikes) are removed. Real logos are downloaded from each
+  company's own website and **stored in the database** (`Company.logo_blob`), served at `/api/jobs/logo/<slug>/` — so they
+  survive Fly.io restarts (no disk) and `DJANGO_DEBUG=false` (which doesn't serve `/media/`). Run `python manage.py fetch_logos`
+  once after deploying; the scheduler keeps going hourly. An admin can also upload a company's official logo file.
+- **Network** is now LinkedIn-style: feed with posts (update / win / job lead / question / tip), likes, comments, and a
+  messaging dock with live chats and rooms. Admins can hide posts/comments.

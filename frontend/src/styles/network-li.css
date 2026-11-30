@@ -1,0 +1,111 @@
+/* ==========================================================================
+   Network — LinkedIn-style layout: profile · feed · people, messaging dock
+   ========================================================================== */
+.li-page{background:#F4F2EE;min-height:100vh;padding-top:90px;padding-bottom:80px}
+.li-grid{display:grid;grid-template-columns:230px minmax(0,560px) 300px;gap:22px;justify-content:center;max-width:1160px;margin:0 auto;padding:0 16px;align-items:start}
+.li-card{background:#fff;border-radius:12px;border:1px solid #E0DFDC;padding:14px 16px;margin-bottom:10px}
+.li-card>b{display:block;font-size:15px;margin-bottom:10px}
+.li-left,.li-right{position:sticky;top:84px}
+
+.li-me{position:relative;padding:0 0 14px;overflow:hidden;text-align:center;display:flex;flex-direction:column;align-items:center}
+.li-cover{width:100%;height:58px;background:linear-gradient(120deg,#FFD23F,#F59E0B 45%,#7C3AED)}
+.li-me .nav-av{margin-top:-36px;border:3px solid #fff}
+.li-me>b{margin-top:8px;font-size:16px}
+.li-me>small{padding:2px 14px 0;color:#666;font-size:12.5px}
+.li-me-stats{width:100%;margin-top:12px;border-top:1px solid #EEE;padding:10px 16px 0;display:grid;gap:6px;font-size:12.5px;color:#666;text-align:left}
+.li-me-stats span{display:flex;justify-content:space-between}.li-me-stats b{color:#0A66C2}
+.li-me-link{margin-top:10px;font-size:12.5px;font-weight:700;color:#0A66C2;text-decoration:none}
+.li-safe{padding:0 4px;line-height:1.45}
+
+.li-composer .li-comp-top{display:flex;gap:10px;align-items:flex-start}
+.li-start{flex:1;height:48px;border-radius:999px;border:1px solid #A8A8A8;background:#fff;text-align:left;padding:0 18px;font-size:14px;font-weight:600;color:#666;cursor:pointer}
+.li-start:hover{background:#F3F2EF}
+.li-composer textarea{flex:1;border:1px solid #CFCFCF;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;resize:vertical;min-height:90px}
+.li-kinds{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.li-kinds button{border:0;background:none;padding:8px 10px;border-radius:8px;font-weight:700;font-size:13px;color:#555;cursor:pointer}
+.li-kinds button:hover{background:#F3F2EF}.li-kinds button.on{background:#E8F1FB;color:#0A66C2}
+.li-comp-foot{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.li-comp-foot input{flex:1;min-width:180px;border:1px solid #DDD;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}
+
+.li-sort{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:12.5px}
+.li-sort span{flex:1;height:1px;background:#D6D4CF}
+.li-sort button{border:0;background:none;font-weight:700;color:#666;cursor:pointer;padding:4px 8px;border-radius:6px}
+.li-sort button.on{color:#14141F;background:#E6E4DF}
+.li-new{position:sticky;top:80px;z-index:5;display:block;margin:0 auto 10px;padding:8px 16px;border:0;border-radius:999px;background:#0A66C2;color:#fff;font-weight:800;box-shadow:0 8px 20px rgba(10,102,194,.35);cursor:pointer;animation:liDrop .3s both}
+@keyframes liDrop{from{opacity:0;transform:translateY(-10px)}}
+
+.li-post header{display:flex;gap:10px;align-items:flex-start}
+.li-who{flex:1;min-width:0;display:flex;flex-direction:column}
+.li-who b{font-size:14.5px}.li-who small{font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-kind{font-weight:700}
+.li-x{border:0;background:none;width:32px;height:32px;border-radius:50%;cursor:pointer;color:#666}
+.li-x:hover{background:#F3F2EF}
+.li-text{margin:12px 0 4px;white-space:pre-wrap;font-size:14.5px;line-height:1.5;color:#1D1D1D}
+.li-text.clip{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.li-post.k-win{border-top:3px solid #F59E0B}.li-post.k-lead{border-top:3px solid #0A66C2}.li-post.k-question{border-top:3px solid #7C3AED}
+.li-link{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:8px;background:#F3F2EF;font-size:13px;font-weight:700;color:#0A66C2;text-decoration:none}
+.li-counts{display:flex;justify-content:space-between;margin-top:10px;padding-bottom:8px;border-bottom:1px solid #EEE;font-size:12px;color:#666}
+.li-counts button{border:0;background:none;color:#666;cursor:pointer;font-size:12px}
+.li-actions{display:grid;grid-template-columns:repeat(3,1fr);margin-top:4px}
+.li-actions button{border:0;background:none;padding:10px 6px;border-radius:8px;font-weight:700;font-size:13.5px;color:#555;cursor:pointer}
+.li-actions button:hover{background:#F3F2EF}.li-actions button.on{color:#0A66C2}
+.li-comments{margin-top:6px}
+.li-comments form{display:flex;gap:6px;margin-bottom:10px}
+.li-comments input{flex:1;border:1px solid #CFCFCF;border-radius:999px;padding:8px 14px;font:inherit;font-size:13.5px}
+.li-cm{display:flex;gap:8px;margin-bottom:8px}
+.li-cm>div{flex:1;background:#F2F2F2;border-radius:0 10px 10px 10px;padding:8px 10px}
+.li-cm b{font-size:13px}.li-cm small{margin-left:6px;color:#888;font-size:11px}.li-cm p{margin:3px 0 0;font-size:13.5px}
+.li-sk{height:160px;background:linear-gradient(90deg,#fff,#F2F1EE,#fff) 0 0/200% 100%;animation:liSk 1.2s linear infinite}
+@keyframes liSk{to{background-position:-200% 0}}
+.li-empty{text-align:center;padding:30px}
+.li-more{display:block;margin:8px auto}
+
+.li-people{display:flex;flex-direction:column;gap:12px;margin-top:10px;max-height:62vh;overflow:auto}
+.li-person{display:flex;gap:10px;align-items:flex-start}
+.li-person .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.li-person .tx b{font-size:13.5px}.li-person .tx small{font-size:12px;color:#666}
+.li-person q{font-size:12px;color:#555}
+.li-person .acts{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.li-inv .li-person{padding:8px 0;border-top:1px solid #F0F0F0}
+
+/* messaging dock */
+.li-dock{position:fixed;right:16px;bottom:0;z-index:60;display:flex;align-items:flex-end;gap:10px}
+.li-inbox{width:300px;background:#fff;border:1px solid #DDD;border-bottom:0;border-radius:12px 12px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.12)}
+.li-inbox header,.li-chat header{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;border-bottom:1px solid #EEE}
+.li-inbox header b{flex:1;font-size:14px}
+.li-inbox header em{font-style:normal;background:#CC1016;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px}
+.li-inbox-tabs{display:flex;border-bottom:1px solid #EEE}
+.li-inbox-tabs button{flex:1;border:0;background:none;padding:8px;font-weight:700;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent}
+.li-inbox-tabs button.on{color:#01754F;border-bottom-color:#01754F}
+.li-inbox-list{max-height:52vh;overflow:auto}
+.li-inbox-list .net-row{width:100%;display:flex;gap:10px;align-items:center;padding:9px 12px;border:0;background:none;text-align:left;cursor:pointer}
+.li-inbox-list .net-row:hover{background:#F3F2EF}
+.li-inbox-list .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.li-inbox-list .tx small{font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-chat{width:320px;background:#fff;border:1px solid #DDD;border-bottom:0;border-radius:12px 12px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.14);display:flex;flex-direction:column;animation:liUp .25s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes liUp{from{transform:translateY(30px);opacity:0}}
+.li-chat header .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.li-chat header .tx b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-chat header .tx small{font-size:11px;color:#01754F;font-weight:700}
+.li-chat header button{border:0;background:none;width:28px;height:28px;border-radius:50%;cursor:pointer;color:#555}
+.li-chat header button:hover{background:#F3F2EF}
+.li-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#01754F;animation:liPing 1.6s infinite}
+@keyframes liPing{50%{opacity:.3}}
+.li-msgs{height:300px;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:#FAFAF8}
+.li-msgs .msg{max-width:82%;align-self:flex-start}
+.li-msgs .msg.me{align-self:flex-end}
+.li-msgs .msg p{margin:0;padding:7px 11px;border-radius:14px 14px 14px 4px;background:#EEF3F8;font-size:13.5px;line-height:1.4}
+.li-msgs .msg.me p{background:#0A66C2;color:#fff;border-radius:14px 14px 4px 14px}
+.li-msgs .msg time{display:block;font-size:10px;color:#999;margin-top:2px}
+.li-msgs .msg.me time{text-align:right}
+.li-msgs .who{font-size:11px;font-weight:700;color:#555}
+.li-chat .net-ice{padding:6px 10px 0}
+.li-send{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #EEE}
+.li-send input{flex:1;border:1px solid #CFCFCF;border-radius:999px;padding:8px 12px;font:inherit;font-size:13.5px}
+.li-chat.min{height:auto}
+.center{text-align:center}
+
+@media (max-width:1100px){.li-grid{grid-template-columns:minmax(0,560px) 280px}.li-left{display:none}}
+@media (max-width:820px){.li-grid{grid-template-columns:minmax(0,1fr)}.li-right{position:static;order:2}.li-chat{width:calc(100vw - 24px);position:fixed;left:12px;bottom:46px}.li-dock{right:8px}.li-inbox{width:min(300px,calc(100vw - 16px))}}
+.on-network .sg-bot-container{display:none!important}
+.li-person .net-why i{white-space:nowrap}

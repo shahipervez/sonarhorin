@@ -79,8 +79,8 @@ export const money = (a, b, L) =>
   a
     ? `৳${Math.round(a / 1000)}k${b ? `–${Math.round(b / 1000)}k` : "+"}`
     : L
-    ? "বেতন আলোচনা সাপেক্ষে"
-    : "Salary negotiable";
+    ? "বেতন উল্লেখ নেই"
+    : "Salary not listed";
 
 /** Internships have their own page/layout now — /jobs?type=internship forwards there. */
 export default function Jobs() {
@@ -691,6 +691,12 @@ function Elsewhere({ q, L }) {
   );
 }
 
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const posted = (iso, L) => {
+  const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+  return d < 1 ? (L ? "আজ পোস্ট হয়েছে" : "posted today") : (L ? `${d} দিন আগে পোস্ট` : `posted ${d}d ago`);
+};
+
 function JobCard({ j, onOpen, L, CH }) {
   const c = CH[j.channel];
   const dl = daysLeft(j.deadline);
@@ -710,7 +716,7 @@ function JobCard({ j, onOpen, L, CH }) {
       <div className="jmeta">
         <span>📍 {j.remote ? (L ? "রিমোট" : "Remote") : j.location}</span>
         <span>🗂 {j.job_type_label}</span>
-        <span>💸 {money(j.salary_min, j.salary_max, L)}</span>
+        {j.salary_min ? <span>💸 {money(j.salary_min, j.salary_max, L)}</span> : null}
         {dl != null && (
           <span className={dl <= 5 ? "urgent" : ""}>
             ⏳ {L ? `${dl} দিন বাকি` : `${dl}d left`}
@@ -718,7 +724,9 @@ function JobCard({ j, onOpen, L, CH }) {
         )}
       </div>
       <div className="tags">
-        <span className="tag g">{L ? "০ বছর অভিজ্ঞতা" : "0 yrs exp"}</span>
+        <span className="tag g">{!j.experience_max_years
+          ? (L ? "অভিজ্ঞতা লাগবে না" : "No experience needed")
+          : (L ? `সর্বোচ্চ ${j.experience_max_years} বছর অভিজ্ঞতা` : `Up to ${j.experience_max_years} yr exp`)}</span>
         {j.major_list.slice(0, 3).map((m) => (
           <span key={m} className="tag">
             {m}
@@ -742,12 +750,25 @@ function JobCard({ j, onOpen, L, CH }) {
           <span className="applied">
             ✓ {st === "sent" ? (L ? "ইমেইল পাঠানো হয়েছে" : "Emailed") : st === "done" ? (L ? "সাবমিট করা হয়েছে" : "Submitted") : (L ? "আবেদন সম্পন্ন" : "Applied")}
           </span>
+        ) : j.channel === "portal" && j.apply_url ? (
+          <span className="jc-apply">
+            <button className="btn btn-out sm" onClick={onOpen} title={L ? "সিভি + কভার লেটার তৈরি করে আবেদন ট্র্যাক করো" : "Get your CV + cover letter ready and track it"}>
+              {L ? "প্রস্তুতি" : "Prepare"}
+            </button>
+            <a className="btn btn-ink sm" href={j.apply_url} target="_blank" rel="noopener noreferrer">
+              {L ? "কোম্পানির সাইটে আবেদন" : "Apply on company site"} ↗
+            </a>
+          </span>
         ) : (
           <button className="btn btn-ink sm" onClick={onOpen}>
-            {j.channel === "portal" ? (L ? "অ্যাসিস্টেড আবেদন" : "Assisted apply") : (L ? "১-ট্যাপে আবেদন" : "Apply in 1 tap")}
+            {L ? "১-ট্যাপে আবেদন" : "Apply in 1 tap"}
           </button>
         )}
       </footer>
+      {j.source_url && (
+        <p className="jc-src">✔ {L ? "আসল পোস্টিং" : "Original posting"}: <a href={j.source_url} target="_blank" rel="noopener noreferrer">{hostOf(j.source_url)}</a>
+          {j.posted_at && <> · {posted(j.posted_at, L)}</>}</p>
+      )}
     </article>
   );
 }

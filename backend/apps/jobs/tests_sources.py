@@ -101,8 +101,8 @@ class MoreSourcesTests(TestCase):
         self.assertIn("Page Co", names)
         self.assertNotIn("No slug", names)
 
-    @mock.patch.dict("os.environ", {"ENABLE_LINKEDIN_GUEST_SCRAPER": ""})
-    def test_linkedin_off_by_default(self):
+    @mock.patch.dict("os.environ", {"ENABLE_LINKEDIN_GUEST_SCRAPER": "0"})
+    def test_linkedin_can_be_switched_off(self):
         stats = {"created": 0, "updated": 0}
         scheduler._maybe_linkedin(stats)
         self.assertEqual(stats["linkedin"], "off")
