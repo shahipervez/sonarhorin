@@ -1,0 +1,65 @@
+"""v7: official website via Wikidata (Bangladesh only), header-logo detection, 100 groups seeded."""
+from unittest import mock
+
+from django.test import TestCase
+
+from . import ats as A
+from . import wikidata
+from .logos import icon_candidates
+from .models import Company
+
+SEARCH = {"search": [{"id": "Q1", "label": "Square Group"}, {"id": "Q2", "label": "Square Group"}]}
+ENTS = {"entities": {
+    "Q1": {"descriptions": {"en": {"value": "American tech company"}}, "claims": {"P856": [{"mainsnak": {"datavalue": {"value": "https://square.example"}}}]}},
+    "Q2": {"descriptions": {"en": {"value": "conglomerate"}}, "claims": {
+        "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q902"}}}}],
+        "P856": [{"mainsnak": {"datavalue": {"value": "https://www.squaregroup.com"}}}]}},
+}}
+
+
+def fake_http(url, *a, **k):
+    return (200, ENTS) if "wbgetentities" in url else (200, SEARCH)
+
+
+class WikidataTests(TestCase):
+    def test_picks_the_bangladeshi_entity(self):
+        with mock.patch.object(A, "http", side_effect=fake_http):
+            self.assertEqual(wikidata.find_official_site("Square Group"), "https://www.squaregroup.com")
+
+    def test_no_bangladesh_match_returns_nothing(self):
+        ents = {"entities": {"Q1": ENTS["entities"]["Q1"], "Q2": {"claims": {}}}}
+        with mock.patch.object(A, "http", side_effect=lambda u, *a, **k: (200, ents) if "wbgetentities" in u else (200, SEARCH)):
+            self.assertEqual(wikidata.find_official_site("Square Group"), "")
+
+    def test_fill_missing_websites_marks_lookup(self):
+        c = Company.objects.create(name="Square Group Test")
+        with mock.patch.object(wikidata, "find_official_site", return_value="https://www.squaregroup.com"):
+            found = wikidata.fill_missing_websites(limit=500)
+        c.refresh_from_db()
+        self.assertEqual(c.website, "https://www.squaregroup.com")
+        self.assertIsNotNone(c.website_lookup_at)
+        self.assertTrue(found)
+
+
+class LogoAndSeedTests(TestCase):
+    def test_header_logo_img_is_a_candidate_but_not_partner_logos(self):
+        html = '<img src="/img/partners/logo-x.png" class="partner"><img class="site-logo" src="/assets/logo.svg" alt="Acme">'
+        self.assertEqual(icon_candidates("https://acme.com.bd/", html)[0], "https://acme.com.bd/assets/logo.svg")
+
+    def test_groups_seeded(self):
+        names = set(Company.objects.values_list("name", flat=True))
+        for n in ("Bashundhara Group", "Meghna Group of Industries", "Robintex Group", "Mir Group"):
+            self.assertIn(n, names)
+        self.assertEqual(Company.objects.get(name="Square Group").website, "https://www.squaregroup.com")
+
+
+class CategoryLabelTests(TestCase):
+    def test_job_category_label(self):
+        from rest_framework.test import APIClient
+        from .models import Job
+        c = Company.objects.create(name="Cat Co", industry="Retail")
+        Job.objects.create(company=c, title="Delivery Rider")
+        Job.objects.create(company=c, title="Junior Python Developer")
+        Job.objects.create(company=c, title="Store Assistant")
+        got = {j["title"]: j["category"]["id"] for j in APIClient().get(f"/api/jobs/?company={c.slug}").json()["jobs"]}
+        self.assertEqual(got, {"Delivery Rider": "delivery", "Junior Python Developer": "it", "Store Assistant": "business"})

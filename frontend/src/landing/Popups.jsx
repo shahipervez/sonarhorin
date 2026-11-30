@@ -48,7 +48,7 @@ export default function Popups() {
   const n = useRef({ s: 0, w: 0 });
 
   useEffect(() => {
-    api("/api/stories/").then((d) => { stories.current = (d.stories || []).slice(0, 12); }).catch(() => {});
+    api("/api/stories/").then((d) => { stories.current = (d.stories || []).filter((s) => !s.is_demo).slice(0, 12); }).catch(() => {});
   }, []);
 
   useEffect(() => {

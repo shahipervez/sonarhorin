@@ -5,6 +5,8 @@ import { useAuth } from "../auth";
 import { MAJORS } from "../config";
 import Scribble, { Circled, Underline } from "../components/Scribble";
 import Vibe from "../components/Vibe";
+import LiveHub from "../components/LiveHub";
+import "../styles/live-hub.css";
 import { Reel, REELS } from "../landing/Playlist";
 import { setTrack, TRACKS } from "../track";
 
@@ -93,6 +95,7 @@ export default function Dashboard() {
             <Scribble className="ring-note" text={done >= 4 ? "দারুণ চলছে!" : "আরেকটু বাকি!"} arrow="left" />
           </div>
         </header>
+        <LiveHub track={track} user={user} />
         <CareerAI />
 
         {track === "startup" ? (
@@ -138,8 +141,10 @@ export default function Dashboard() {
               <div className="dcard span2">
                 <div className="dc-head"><b>🎯 Today's matches</b><Link className="link small" to={track === "internship" ? "/internships" : "/jobs"}>All jobs →</Link></div>
                 {d.matches?.jobs?.length ? (
-                  <div className="mlist">{d.matches.jobs.slice(0, 4).map((j) => (
-                    <Link key={j.id} to="/jobs" className="mrow"><span className="lg" style={{ background: j.company.color }}>{j.company.name[0]}</span>
+                  <div className="dm-list">{d.matches.jobs.slice(0, 4).map((j) => (
+                    <Link key={j.id} to="/jobs" className="dm-row">{j.company.logo
+                      ? <img className="lg" src={j.company.logo} alt="" loading="lazy" />
+                      : <span className="lg" style={{ background: j.company.color }}>{j.company.name[0]}</span>}
                       <span className="tx"><b>{j.title}</b><small>{j.company.name} · {j.location} {money(j.salary_min, j.salary_max) && `· ${money(j.salary_min, j.salary_max)}`}</small></span>
                       <span className={`chbadge c-${j.channel}`}>{j.channel === "partner" || j.channel === "ats" ? "⚡ 1-click" : j.channel === "email" ? "✉️ Email" : "🔗 Portal"}</span></Link>
                   ))}</div>

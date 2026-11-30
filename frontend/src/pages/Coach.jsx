@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, stream } from "../api";
 import { useLang } from "../i18n";
 import { toast } from "../utils";
+import VoiceCoach from "../components/career/VoiceCoach";
 import { Aurora, JobPicker, Magnetic, Md, ResumePicker, ScoreRing, Tilt, Typewriter, jobFromId, jobReady } from "../components/career/kit";
 
 const CATS = {
@@ -53,6 +54,7 @@ function Practice({ kit, qid, setQid, L }) {
   const recRef = useRef(null);
   const timer = useRef(null);
   const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const [voice, setVoice] = useState(!!SR);
 
   useEffect(() => { setAnswer(""); setFb(null); setSecs(0); }, [q?.id]);
   useEffect(() => () => { recRef.current?.stop(); clearInterval(timer.current); }, []);
@@ -73,10 +75,12 @@ function Practice({ kit, qid, setQid, L }) {
     r.onerror = () => { setRec(false); stopTimer(); };
     recRef.current = r; r.start(); setRec(true); startTimer();
   };
-  const submit = async () => {
+  const submit = async (spoken) => {
     stopTimer(); recRef.current?.stop();
-    setBusy(true);
-    try { const r = await api(`/api/career/kits/${kit.id}/practice/`, { method: "POST", body: { question_id: q.id, answer } }); setFb(r.feedback); }
+    const text = typeof spoken === "string" ? spoken : answer;
+    if (typeof spoken === "string") setAnswer(spoken);
+    setBusy(true); setFb(null);
+    try { const r = await api(`/api/career/kits/${kit.id}/practice/`, { method: "POST", body: { question_id: q.id, answer: text } }); setFb(r.feedback); }
     catch (e) { toast(e.message); } finally { setBusy(false); }
   };
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
@@ -87,9 +91,17 @@ function Practice({ kit, qid, setQid, L }) {
         <select className="cx-in" value={q.id} onChange={(e) => setQid(e.target.value)}>
           {qs.map((x, i) => <option key={x.id} value={x.id}>{i + 1}. {x.question.slice(0, 90)}</option>)}
         </select>
-        <h3>{q.question}</h3>
+        {!voice && <h3>{q.question}</h3>}
+        <div className="vc-switch" role="tablist">
+          <button type="button" className={voice ? "on" : ""} onClick={() => setVoice(true)}>🎙 {L ? "ভয়েস ইন্টারভিউ" : "Voice interview"}</button>
+          <button type="button" className={!voice ? "on" : ""} onClick={() => setVoice(false)}>⌨ {L ? "টাইপ করে" : "Type it"}</button>
+        </div>
       </div>
-      <div className={`cp-box ${rec ? "rec" : ""}`}>
+      {voice && (
+        <VoiceCoach q={q} L={L} busy={busy} fb={fb} onSubmit={submit}
+          onNext={() => { const i = qs.findIndex((x) => x.id === q.id); setQid(qs[(i + 1) % qs.length].id); }} />
+      )}
+      {!voice && <div className={`cp-box ${rec ? "rec" : ""}`}>
         <textarea rows={8} value={answer} onChange={(e) => { setAnswer(e.target.value); startTimer(); }}
           placeholder={L ? "উত্তর লেখো, অথবা মাইক চাপো আর বলো…" : "Type your answer — or tap the mic and say it out loud…"} maxLength={5000} />
         <div className="cp-bar">
@@ -101,7 +113,8 @@ function Practice({ kit, qid, setQid, L }) {
           <span className="cx-dim small">{answer.trim() ? answer.trim().split(/\s+/).length : 0} {L ? "শব্দ" : "words"} · {L ? "লক্ষ্য ১২০–১৮০" : "aim 120–180"}</span>
           <button className="cx-btn" disabled={busy || answer.trim().split(/\s+/).length < 5} onClick={submit}>{busy ? "…" : L ? "ফিডব্যাক দাও" : "Get feedback"}</button>
         </div>
-      </div>
+      </div>}
+      {voice && answer && fb && <details className="vc-said"><summary>{L ? "তুমি যা বলেছ" : "What you said"}</summary><p>{answer}</p></details>}
       {fb && (
         <div className="cp-fb">
           <div className="cp-fb-top">

@@ -18,6 +18,7 @@ from django.core.files.base import ContentFile
 log = logging.getLogger("sonarhorin.logos")
 UA = "Mozilla/5.0 (compatible; SonarhorinLogoBot/1.0; +https://sonarhorin.com)"
 LINK_RX = re.compile(r"<link\b[^>]*>", re.I)
+IMG_RX = re.compile(r"<img\b[^>]*>", re.I)
 META_RX = re.compile(r"<meta\b[^>]*(?:property|name)=[\"']og:logo[\"'][^>]*>", re.I)
 ATTR_RX = re.compile(r"""(\w[\w-]*)\s*=\s*["']([^"']*)["']""")
 MIN_PX = 48
@@ -50,7 +51,15 @@ def icon_candidates(page_url, html):
     for tag in META_RX.findall(html or ""):
         a = {k.lower(): v for k, v in ATTR_RX.findall(tag)}
         if a.get("content"):
-            found.append((9_500, urllib.parse.urljoin(page_url, a["content"])))
+            found.append((9_600, urllib.parse.urljoin(page_url, a["content"])))
+    # the logo image the site itself shows in its header (first <img> whose src/alt/class/id says "logo")
+    for n, tag in enumerate(IMG_RX.findall(html or "")[:40]):
+        a = {k.lower(): v for k, v in ATTR_RX.findall(tag)}
+        src = a.get("src") or a.get("data-src")
+        hay = " ".join(a.get(k, "") for k in ("src", "alt", "class", "id")).lower()
+        if src and "logo" in hay and not src.startswith("data:") and not re.search(r"(partner|client|footer|sponsor|award)", hay):
+            found.append((9_700 - n, urllib.parse.urljoin(page_url, src)))
+            break
     return [u for _, u in sorted(found, key=lambda x: -x[0])]
 
 
@@ -97,3 +106,15 @@ def fetch_real_logo(company, extra_urls=(), fetch=None):
         company.save(update_fields=["logo", "logo_source"])
         return True
     return False
+
+
+def logo_url(company, request=None):
+    """URL of the company's REAL logo: the file we downloaded from its own site, or — until that is fetched —
+    the company's own site icon (favicon) via Google's public favicon service. Never a drawn placeholder."""
+    if company.logo:
+        return request.build_absolute_uri(company.logo.url) if request else company.logo.url
+    site = company.website or company.careers_url
+    host = urllib.parse.urlsplit(site).netloc if site else ""
+    if not host or host.endswith(".example"):
+        return ""
+    return f"https://www.google.com/s2/favicons?domain={urllib.parse.quote(host)}&sz=128"

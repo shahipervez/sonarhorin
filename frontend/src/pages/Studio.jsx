@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, download } from "../api";
 import { useLang } from "../i18n";
@@ -11,20 +11,45 @@ const TEMPLATES = [
   ["minimal", "Minimal", "মিনিমাল"],
 ];
 
+/** Wrap job keywords found in a string in <mark> so the tailored CV "lights up" where it matches the job. */
+function useMarker(words) {
+  return useMemo(() => {
+    const list = (words || []).map((w) => String(w).trim()).filter((w) => w.length > 1).sort((a, b) => b.length - a.length);
+    if (!list.length) return null;
+    const esc = list.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return new RegExp(`(^|[^A-Za-z0-9])(${esc.join("|")})(?=[^A-Za-z0-9]|$)`, "gi");
+  }, [words]);
+}
+function Marked({ text, rx }) {
+  if (!rx || !text) return text || null;
+  const out = [];
+  let last = 0, k = 0;
+  String(text).replace(rx, (m, pre, word, idx) => {
+    const at = idx + pre.length;
+    out.push(String(text).slice(last, at), <mark key={k++} className="cvp-hit">{word}</mark>);
+    last = at + word.length;
+    return m;
+  });
+  out.push(String(text).slice(last));
+  return out;
+}
+
 /** The CV rendered like the exported PDF — optionally editable in place. */
-function Paper({ c, template, edit, onEdit, L }) {
+function Paper({ c, template, edit, onEdit, L, marks }) {
+  const rx = useMarker(edit ? [] : marks);
+  const M = (v) => <Marked text={v} rx={rx} />;
   const set = (patch) => onEdit({ ...c, ...patch });
   const contact = ["email", "phone", "location", "linkedin", "github", "website"].map((k) => c.contact?.[k]).filter(Boolean);
   const field = (v, k, rows = 1, cls = "") => edit
     ? (rows === 1
       ? <input className={`cvp-edit ${cls}`} value={v || ""} onChange={(e) => set({ [k]: e.target.value })} />
       : <textarea className={`cvp-edit ${cls}`} rows={rows} value={v || ""} onChange={(e) => set({ [k]: e.target.value })} />)
-    : <span className={cls}>{v}</span>;
+    : <span className={cls}>{M(v)}</span>;
   const setItem = (key, i, patch) => set({ [key]: c[key].map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const bullets = (key, i, list) => list.map((b, bi) => (
     <li key={bi}>{edit
       ? <textarea className="cvp-edit" rows={2} value={b} onChange={(e) => setItem(key, i, { bullets: list.map((x, xj) => (xj === bi ? e.target.value : x)) })} />
-      : b}</li>
+      : M(b)}</li>
   ));
   return (
     <article className={`cvp ${template} ${edit ? "editing" : ""}`}>
@@ -36,7 +61,7 @@ function Paper({ c, template, edit, onEdit, L }) {
         <section><h4>{L ? "স্কিল" : "Skills"}</h4>
           {edit
             ? <input className="cvp-edit" value={c.skills.join(", ")} onChange={(e) => set({ skills: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} />
-            : <p className="cvp-skills">{c.skills.map((s) => <span key={s}>{s}</span>)}</p>}
+            : <p className="cvp-skills">{c.skills.map((s) => <span key={s} className={rx && new RegExp(rx.source, "i").test(s) ? "hit" : ""}>{s}</span>)}</p>}
         </section>
       )}
       {c.experience?.length > 0 && (
@@ -87,8 +112,93 @@ function Letter({ c, edit, onEdit, job }) {
   );
 }
 
+/** Drag the handle: left = your original CV, right = the tailored one. */
+function BeforeAfter({ before, after, template, L, marks }) {
+  const [x, setX] = useState(50);
+  const box = useRef(null);
+  const drag = (e) => {
+    const r = box.current.getBoundingClientRect();
+    const px = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    setX(Math.max(4, Math.min(96, (px / r.width) * 100)));
+  };
+  const start = (e) => {
+    drag(e);
+    const mv = (ev) => drag(ev);
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up);
+  };
+  return (
+    <div className="cx-ba" ref={box} onPointerDown={start} style={{ "--x": `${x}%` }}>
+      <div className="cx-ba-after"><Paper c={after} template={template} L={L} marks={marks} /></div>
+      <div className="cx-ba-before"><Paper c={before} template={template} L={L} /></div>
+      <span className="cx-ba-tag l">{L ? "আগে" : "Before"}</span>
+      <span className="cx-ba-tag r">{L ? "পরে" : "After"} ✦</span>
+      <button type="button" className="cx-ba-handle" aria-label={L ? "তুলনা" : "Compare"}
+        onKeyDown={(e) => { if (e.key === "ArrowLeft") setX((v) => Math.max(4, v - 5)); if (e.key === "ArrowRight") setX((v) => Math.min(96, v + 5)); }}>⟷</button>
+    </div>
+  );
+}
+
+/** A recruiter spends ~6 seconds on a CV. Show where their eyes go, then what they remember. */
+const GAZE = [["name", 6, 8], ["headline", 14, 30], ["summary", 24, 55], ["skills", 38, 40], ["experience", 52, 62], ["education", 76, 35]];
+function RecruiterScan({ t, L, children }) {
+  const [sec, setSec] = useState(6);
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    setSec(6);
+    const id = setInterval(() => setSec((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [run]);
+  const a = t.analysis || {};
+  const c = t.content || {};
+  const step = Math.min(GAZE.length - 1, 6 - sec);
+  return (
+    <div className="cx-scan">
+      <div className="cx-scan-paper">
+        {children}
+        {sec > 0 && (
+          <div className="cx-gaze" aria-hidden="true">
+            {GAZE.slice(0, step + 1).map(([k, top, left], i) => (
+              <span key={k} className={`cx-dot ${i === step ? "now" : ""}`} style={{ top: `${top}%`, left: `${left}%` }}><b>{i + 1}</b></span>
+            ))}
+          </div>
+        )}
+        <span className="cx-timer">{sec > 0 ? `${sec}s` : "✓"}</span>
+      </div>
+      {sec === 0 && (
+        <div className="cx-memory">
+          <p className="cx-k">{L ? "রিক্রুটার ৬ সেকেন্ডে যা মনে রাখলেন" : "What the recruiter remembers after 6 seconds"}</p>
+          <b>{c.name || "—"}</b>
+          <span>{c.headline}</span>
+          <div className="cx-chips">{(a.matched || []).slice(0, 4).map((k) => <span key={k} className="hit">{k}</span>)}</div>
+          <p className="cx-verdict">{(a.score_after || 0) >= 70
+            ? (L ? "✅ \"শর্টলিস্ট করি\" — জবের ভাষার সাথে মিলে যাচ্ছে।" : "✅ \"Shortlist\" — it speaks the job's language.")
+            : (L ? "🤔 \"হয়তো\" — উপরের দিকে আরো জবের কিওয়ার্ড দাও (সত্যি হলে)।" : "🤔 \"Maybe\" — put more of the job's keywords near the top (only if true).")}</p>
+          <button type="button" className="cx-btn ghost" onClick={() => setRun((r) => r + 1)}>↻ {L ? "আবার দেখো" : "Replay"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Bingo({ a, L }) {
+  const all = [...(a.matched || []).map((k) => [k, true]), ...(a.missing || []).map((k) => [k, false])].slice(0, 16);
+  if (!all.length) return null;
+  const hit = (a.matched || []).length;
+  return (
+    <div className="cx-block">
+      <p className="cx-k">{L ? `কিওয়ার্ড বিঙ্গো · ${hit}/${all.length}` : `Keyword bingo · ${hit}/${all.length}`}</p>
+      <div className="cx-bingo">
+        {all.map(([k, ok], i) => <span key={k} className={ok ? "ok" : ""} style={{ "--i": i }}>{k}{ok && <i>✓</i>}</span>)}
+      </div>
+    </div>
+  );
+}
+
 function Result({ t, setT, L }) {
   const [tab, setTab] = useState("cv");
+  const [view, setView] = useState("tailored");
+  const [glow, setGlow] = useState(true);
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(t.content);
   const [saving, setSaving] = useState(false);
@@ -119,16 +229,8 @@ function Result({ t, setT, L }) {
             {t.ai && <span className="cx-ai">✦ Claude</span>}
           </div>
         </div>
-        <div className="cx-block">
-          <p className="cx-k">{L ? "মিলেছে" : "Matched"}</p>
-          <div className="cx-chips">{(a.matched || []).map((k, i) => <span key={k} className="hit" style={{ "--i": i }}>{k}</span>)}</div>
-        </div>
-        {a.missing?.length > 0 && (
-          <div className="cx-block">
-            <p className="cx-k">{L ? "ঘাটতি — সত্যি থাকলে যোগ করো" : "Gaps — add only if true"}</p>
-            <div className="cx-chips">{a.missing.map((k, i) => <span key={k} className="gap" style={{ "--i": i }}>{k}</span>)}</div>
-          </div>
-        )}
+        <Bingo a={a} L={L} />
+        {a.missing?.length > 0 && <p className="cx-dim small">{L ? "ফাঁকা ঘরগুলো — শুধু সত্যি হলে সিভিতে যোগ করো।" : "Empty squares — add them to your CV only if they're true."}</p>}
         {a.changes?.length > 0 && (
           <div className="cx-block">
             <p className="cx-k">{L ? "কী বদলালাম" : "What changed"}</p>
@@ -158,10 +260,22 @@ function Result({ t, setT, L }) {
               : <button className="cx-btn ghost" onClick={() => setEdit(true)}>✎ {L ? "এডিট" : "Edit"}</button>}
           </div>
         </div>
+        {tab === "cv" && !edit && (
+          <div className="cx-views">
+            {[["tailored", "✦ Tailored", "✦ টেইলর্ড"], ["compare", "⟷ Before / After", "⟷ আগে / পরে"], ["scan", "👁 Recruiter's 6 seconds", "👁 রিক্রুটারের ৬ সেকেন্ড"]].map(([k, en, bn]) => (
+              <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)} disabled={k === "compare" && !t.original?.name && !t.original?.experience?.length}>{L ? bn : en}</button>
+            ))}
+            {view !== "scan" && <label className="cx-glow"><input type="checkbox" checked={glow} onChange={(e) => setGlow(e.target.checked)} /> {L ? "মিল হাইলাইট" : "Highlight matches"}</label>}
+          </div>
+        )}
         <div className="cx-paper-stage">
-          {tab === "cv"
-            ? <Paper c={edit ? draft : t.content} template={t.template} edit={edit} onEdit={setDraft} L={L} />
-            : <Letter c={edit ? draft : t.content} edit={edit} onEdit={setDraft} job={t} />}
+          {tab !== "cv"
+            ? <Letter c={edit ? draft : t.content} edit={edit} onEdit={setDraft} job={t} />
+            : edit || view === "tailored"
+              ? <Paper c={edit ? draft : t.content} template={t.template} edit={edit} onEdit={setDraft} L={L} marks={glow ? a.matched : null} />
+              : view === "compare"
+                ? <BeforeAfter before={t.original || {}} after={t.content} template={t.template} L={L} marks={glow ? a.matched : null} />
+                : <RecruiterScan t={t} L={L} key={t.id}><Paper c={t.content} template={t.template} L={L} marks={a.matched} /></RecruiterScan>}
         </div>
         <div className="cx-dl">
           <span className="cx-k">{L ? "ডাউনলোড" : "Download"}</span>

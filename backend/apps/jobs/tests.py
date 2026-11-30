@@ -38,6 +38,8 @@ class JobsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed", stdout=io.StringIO())
+        from apps.jobs.testdata import make_sample_jobs
+        make_sample_jobs()
 
     def setUp(self):
         from django.core.cache import cache

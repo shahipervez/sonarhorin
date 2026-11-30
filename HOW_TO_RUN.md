@@ -90,13 +90,24 @@ npm run dev
 
 ## Automatic job import (company job boards) + one-click apply
 
-Sonarhorin pulls openings straight from companies' **public** job boards every hour — no scraping, no LinkedIn.
+Sonarhorin pulls openings straight from companies' **public** job boards and careers pages every hour (so at least daily) — BD and foreign companies.
 
 | ATS | Find the slug in | Import | One-click apply from Sonarhorin |
 |---|---|---|---|
 | Greenhouse | `boards.greenhouse.io/<slug>` or `job-boards.greenhouse.io/<slug>` | ✅ | ✅ with the company's Job Board API key |
 | Lever | `jobs.lever.co/<slug>` | ✅ | ✅ with the company's postings API key |
 | Workable | `apply.workable.com/<slug>` | ✅ | ❌ (needs a Workable partner token) → assisted apply |
+| SmartRecruiters | `jobs.smartrecruiters.com/<slug>` | ✅ | assisted apply |
+| Ashby | `jobs.ashbyhq.com/<slug>` | ✅ | assisted apply |
+| Recruitee | `<slug>.recruitee.com` | ✅ | assisted apply |
+| Workday | `<tenant>.wd3.myworkdayjobs.com/<Site>` → slug `tenant/wd3/Site` | ✅ (searches Bangladesh roles) | assisted apply |
+| ReliefWeb (NGO/UN) | set `RELIEFWEB_APPNAME` in `.env` | ✅ Bangladesh NGO/UN jobs, 0–2 yrs | assisted apply |
+| Own careers page | set **careers_url** (no slug) | ✅ reads the schema.org `JobPosting` data companies publish for Google Jobs; respects robots.txt | assisted apply |
+
+**100 real employers are pre-loaded** (MNC, IT, NGO, retail/FMCG, banks — migration `0007`). On the first import each one is
+auto-discovered: Sonarhorin opens its careers page, detects the board it really uses (Workday, Greenhouse, Lever…) and
+imports from there. Check what was found: `python manage.py import_ats_jobs --discover`. If a company shows
+"nothing found", open it in the admin and paste the correct careers URL (or ats + slug). There are **no demo jobs** any more.
 
 1. Admin → Companies → add/open a company → **Automatic job import**: set `ats`, `ats_slug`, tick `auto_import`.
 2. (Optional) Ask the company for its key and paste it in **One-click apply** → candidates apply in one tap and the
@@ -109,5 +120,40 @@ Jobs that disappear from the board are closed automatically.
 **Logos:** only real logos, downloaded from the company's own website (apple-touch-icon / site icon / favicon) or a
 URL an admin provides. If none is found, the UI shows the company name — nothing is drawn.
 
-The old LinkedIn guest scraper (`scraper.py`) is off. LinkedIn's terms forbid scraping; it only runs if
-`ENABLE_LINKEDIN_GUEST_SCRAPER=1` is set deliberately.
+**LinkedIn:** LinkedIn's User Agreement forbids automated scraping, and its official Job Posting API is for approved
+partners only. The old guest scraper (`scraper.py`) therefore stays **off**. If the site owner deliberately sets
+`ENABLE_LINKEDIN_GUEST_SCRAPER=1` it runs at most **once a day** — at their own risk (IP blocks, account bans, legal letters).
+The legal way to get the same jobs: most companies that post on LinkedIn also publish them on their own ATS/careers page —
+add that company here instead.
+
+**Live dashboard:** `/me` polls `GET /api/jobs/live/` every 15 s — new jobs, internships, application status, network,
+pitch and import status show up without reloading.
+
+
+## Bdjobs / NextJobz / other job sites (v6)
+
+Copying another job site's listings without permission breaks its terms, so Sonarhorin does **not** scrape Bdjobs or
+NextJobz. Instead there is a **Job feeds** section in the admin (Admin → Jobs → Job feeds):
+
+1. Ask the site (or a university career office / employer) for a jobs feed — RSS, Atom or JSON Feed — and permission to show it.
+2. Add the feed URL, tick **permission confirmed** and note where the permission comes from.
+3. Jobs are imported every hour with the same fresher (≤ 1 year) and Bangladesh rules, closed when they leave the feed,
+   and every job links back to the original posting.
+
+**Featured companies & logos:** the home page strip lists every real company in the database (no demo rows). Clicking a
+company opens `/jobs?company=<slug>`. Logos are the company's own: the file downloaded from its website, or until then its
+site icon via Google's favicon service. Nothing is drawn.
+
+
+## Companies, real logos, other job sites (v7)
+
+- **246 companies:** the earlier 100 employers + Bangladesh's 100 business groups (Bashundhara, Beximco, Square, PRAN-RFL,
+  Meghna, City, Akij…) + more banks, retailers and pharma (`backend/apps/jobs/data/*.csv`). Websites are only filled in
+  where they were certain.
+- **Real logos, automatically:** every scheduler run (hourly) finds the official website of up to 20 companies that have
+  none (Wikidata, accepted only if the entry is the Bangladeshi company) and downloads the real logo for up to 25 companies
+  from their own website (apple-touch-icon → the logo image in the site header → site icon). Until then the company's own
+  site icon is shown. Nothing is drawn. Run it by hand with
+  `python manage.py shell -c "from apps.jobs.wikidata import *; print(fill_missing_websites(200)); print(fetch_missing_logos(300))"`.
+- **Jobs per company, by category:** `/jobs?company=<slug>` groups the company's openings by category.
+- **LinkedIn / Bdjobs / nextjobz:** the jobs page links to the same search on those sites (their listings stay on their sites).

@@ -35,16 +35,60 @@ function loop() {
 /** Pick an English (or Bangla) voice for speechSynthesis. */
 export function pickVoice(lang = "en") {
   const vs = (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang?.toLowerCase().startsWith(lang === "bn" ? "bn" : "en"));
-  return vs.find((v) => /female|samantha|zira|aria|jenny|natural/i.test(v.name)) || vs.find((v) => /en-(in|gb)/i.test(v.lang)) || vs[0] || null;
+  return vs.find((v) => /female|samantha|zira|aria|jenny|natural|google/i.test(v.name)) || vs.find((v) => /en-(in|gb)/i.test(v.lang)) || vs[0] || null;
 }
 
-export function speak(text, { lang = "en", onend, rate = 1.03 } = {}) {
+/** Chrome loads voices asynchronously — wait (max 1.5 s) for the list. */
+export function voicesReady() {
   const synth = window.speechSynthesis;
-  const v = pickVoice(lang);
-  if (!synth || !v) { if (onend) setTimeout(onend, Math.max(1800, text.split(" ").length * 380)); return null; }
-  const u = new SpeechSynthesisUtterance(text);
-  u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = 1.1;
-  u.onend = u.onerror = () => onend && onend();
-  synth.cancel(); synth.speak(u);
-  return u;
+  if (!synth) return Promise.resolve([]);
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((ok) => {
+    const done = () => { synth.removeEventListener?.("voiceschanged", done); ok(synth.getVoices()); };
+    synth.addEventListener?.("voiceschanged", done);
+    setTimeout(done, 1500);
+  });
+}
+
+/**
+ * Speak text. Splits long text into sentences (Chrome cuts utterances after ~15 s), works even when no matching
+ * voice is installed (falls back to the browser's default voice for that language), and reports word boundaries
+ * so an avatar can move its mouth. Returns { cancel }.
+ */
+export function speak(text, { lang = "en", onend, onstart, onword, rate = 1.03, pitch = 1.08 } = {}) {
+  const synth = window.speechSynthesis;
+  const words = String(text || "").trim();
+  if (!synth || !words) { if (onend) setTimeout(onend, Math.max(1200, words.split(" ").length * 380)); return { cancel() {} }; }
+  let stopped = false, dead = false;
+  const timers = [];
+  const parts = words.match(/[^.!?।]+[.!?।]*\s*/g) || [words];
+  synth.cancel();
+  // no voice engine (headless, some Linux/Android setups): "speak" silently so the flow and the avatar still work
+  const fake = () => {
+    onstart && onstart();
+    const n = words.split(/\s+/).length;
+    for (let k = 0; k < n; k++) timers.push(setTimeout(() => !stopped && onword && onword({ name: "word" }), k * 300));
+    timers.push(setTimeout(() => !stopped && onend && onend(), n * 300 + 400));
+  };
+  const go = (i) => {
+    if (stopped || dead) return;
+    if (i >= parts.length) { onend && onend(); return; }
+    const u = new SpeechSynthesisUtterance(parts[i].trim());
+    const v = pickVoice(lang);
+    if (v) u.voice = v;
+    u.lang = v?.lang || (lang === "bn" ? "bn-BD" : "en-US");
+    u.rate = rate; u.pitch = pitch;
+    u.onboundary = (e) => { if (e.name === "word" || e.charIndex >= 0) onword && onword(e); };
+    let started = false;
+    u.onstart = () => { started = true; if (i === 0) onstart && onstart(); };
+    u.onend = () => go(i + 1);
+    u.onerror = () => go(i + 1);
+    synth.speak(u);
+    if (synth.paused) synth.resume();
+    // watchdog: if the engine never starts, fall back instead of hanging
+    if (i === 0) timers.push(setTimeout(() => { if (!started && !stopped) { dead = true; synth.cancel(); fake(); } }, 3000));
+  };
+  voicesReady().then((vs) => (vs.length ? go(0) : fake()));
+  return { cancel() { stopped = true; timers.forEach(clearTimeout); synth.cancel(); } };
 }

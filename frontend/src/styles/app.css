@@ -661,3 +661,20 @@ details.qa p{font-size:14px;margin-top:8px}
   .ch-card .ic{width:36px;height:36px;font-size:18px}
   .ch-card b{font-size:12.5px}.ch-card span{display:none}
 }
+/* v6 — company filter chip + friendlier empty state */
+.jb-company-chip{display:inline-flex;align-items:center;gap:10px;margin:14px 0 2px;padding:8px 10px 8px 8px;border-radius:999px;background:#fff;border:1.5px solid var(--line,#E8E4D8);box-shadow:0 6px 18px -10px rgba(0,0,0,.25)}
+.jb-company-chip img,.jb-company-chip>span{width:30px;height:30px;border-radius:50%;object-fit:contain;background:#F6F4EE;display:grid;place-items:center}
+.jb-company-chip b{font-size:15px}.jb-company-chip small{color:var(--muted)}
+.jb-company-chip button{margin-left:6px;border:0;border-radius:999px;padding:5px 11px;font-weight:700;font-size:12.5px;background:#FDECEC;color:#C0392B;cursor:pointer}
+.jb-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px;border:2px dashed var(--line,#E8E4D8);border-radius:22px;text-align:center;color:var(--muted)}
+.jb-empty span{font-size:38px;animation:jbFloat 3s ease-in-out infinite}.jb-empty b{font-size:16px;color:var(--ink,#14141F)}
+@keyframes jbFloat{50%{transform:translateY(-6px) rotate(-6deg)}}
+.jb-else{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 4px;font-size:13px;color:var(--muted)}
+.jb-else a{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 7px;border-radius:999px;background:#fff;border:1.5px solid var(--line,#E8E4D8);color:var(--ink,#14141F);font-weight:700;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.jb-else a:hover{transform:translateY(-2px);box-shadow:0 8px 18px -10px rgba(0,0,0,.35)}
+.jb-else img{width:20px;height:20px;border-radius:5px}
+.jb-else i{font-style:normal;opacity:.5;font-size:11px}
+.jb-cat{margin:22px 0 6px}
+.jb-cat h3{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:18px}
+.jb-cat h3 em{font-style:normal;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#FFF1C9;color:#8A5A00}
+.jb-cat h3::after{content:"";flex:1;height:1px;background:var(--line,#E8E4D8)}

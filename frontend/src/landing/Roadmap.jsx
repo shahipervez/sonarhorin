@@ -43,6 +43,7 @@ export default function Roadmap() {
     let raf;
     const loop = () => {
       raf = requestAnimationFrame(loop);
+      if (!ref.current) return;
       const b = ref.current.getBoundingClientRect();
       if (b.bottom < 0 || b.top > innerHeight) return;
       const v = Math.min(1, Math.max(0, (innerHeight * 0.55 - b.top) / b.height));

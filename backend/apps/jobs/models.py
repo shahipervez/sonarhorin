@@ -14,7 +14,8 @@ JOB_TYPES = [("full_time", "Full-time"), ("trainee", "Trainee / MTO"), ("interns
 
 class Company(models.Model):
     ATS = [("none", "None"), ("custom", "Own career site"), ("bdjobs", "Bdjobs"), ("greenhouse", "Greenhouse"), ("lever", "Lever"),
-           ("workable", "Workable"), ("workday", "Workday"), ("other", "Other")]
+           ("workable", "Workable"), ("smartrecruiters", "SmartRecruiters"), ("ashby", "Ashby"), ("recruitee", "Recruitee"),
+           ("careerpage", "Own careers page (JobPosting data)"), ("workday", "Workday"), ("other", "Other")]
     name = models.CharField(max_length=140, unique=True)
     slug = models.SlugField(max_length=160, unique=True, blank=True)
     website = models.URLField(blank=True)
@@ -26,15 +27,17 @@ class Company(models.Model):
     logo = models.ImageField(upload_to="logos/", blank=True, help_text="Square or wide PNG/SVG-like logo on a transparent background.")
     featured = models.BooleanField(default=False, help_text="Pin to the front of the Featured Companies strip.")
     apply_email = models.EmailField(blank=True, help_text="Default HR inbox for email-apply jobs.")
-    ats = models.CharField(max_length=12, choices=ATS, default="custom")
+    ats = models.CharField(max_length=20, choices=ATS, default="custom")
     # ---- automatic import from the company's public job board (apps/jobs/ats.py) ----
     ats_slug = models.CharField(max_length=120, blank=True, help_text="Board token / site name: boards.greenhouse.io/<slug>, "
-                                "jobs.lever.co/<slug>, apply.workable.com/<slug>")
+                                "jobs.lever.co/<slug>, apply.workable.com/<slug>, jobs.smartrecruiters.com/<slug>, jobs.ashbyhq.com/<slug>, "
+                                "<slug>.recruitee.com. For 'Own careers page' fill careers_url instead.")
     auto_import = models.BooleanField(default=False, help_text="Pull this company's openings every hour.")
     bd_only = models.BooleanField(default=True, help_text="Only import jobs located in Bangladesh or remote-from-Bangladesh.")
     ats_api_key = models.CharField(max_length=200, blank=True, help_text="SECRET. Given by the company (Greenhouse Job Board API key "
                                    "or Lever postings key) so candidates can apply in one click from Sonarhorin. Never exposed by the API.")
     last_imported_at = models.DateTimeField(null=True, blank=True)
+    website_lookup_at = models.DateTimeField(null=True, blank=True, help_text="When we last looked up the official website on Wikidata.")
     import_error = models.CharField(max_length=300, blank=True)
     logo_source = models.URLField(max_length=500, blank=True, help_text="Where the real logo was downloaded from (company site / favicon).")
     employer_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="companies",
@@ -154,3 +157,25 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.job} ({self.status})"
+
+
+class JobFeed(models.Model):
+    """A job feed (RSS / Atom / JSON Feed) that a job site or employer has GIVEN us permission to use —
+    e.g. a partner feed from Bdjobs, NextJobz or a university career office. Jobs keep a link back to the source.
+    Imported only while `permission_confirmed` is ticked: copying a site's listings without its permission breaks its terms."""
+    KINDS = [("auto", "Detect"), ("rss", "RSS / Atom"), ("json", "JSON Feed")]
+    name = models.CharField(max_length=80, help_text="Shown on each job as 'via <name>', e.g. Bdjobs, NextJobz.")
+    url = models.URLField(max_length=500)
+    kind = models.CharField(max_length=6, choices=KINDS, default="auto")
+    enabled = models.BooleanField(default=True)
+    permission_confirmed = models.BooleanField(default=False, help_text="Tick only when the site's terms or a written agreement allow "
+                                               "showing its jobs here. Nothing is imported until this is ticked.")
+    permission_note = models.CharField(max_length=300, blank=True, help_text="Where the permission comes from (agreement, e-mail, terms URL).")
+    default_company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.SET_NULL, related_name="feeds",
+                                        help_text="Use when the whole feed belongs to one employer.")
+    last_run = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    last_stats = models.CharField(max_length=200, blank=True)
+
+    def __str__(self):
+        return self.name

@@ -1071,3 +1071,92 @@
 }
 
 
+
+/* ==========================================================================
+   v6 — CV Studio: highlight matches, before/after slider, recruiter's 6 seconds, keyword bingo
+   ========================================================================== */
+.cvp mark.cvp-hit{background:linear-gradient(transparent 55%,rgba(255,210,63,.75) 55%);color:inherit;padding:0 1px;border-radius:2px;animation:cvpHit .6s ease both}
+@keyframes cvpHit{from{background-size:0 100%}to{background-size:100% 100%}}
+.cvp mark.cvp-hit{background-repeat:no-repeat}
+.cvp-skills span.hit{background:#FFE9A8!important;border-color:#E8B634!important;font-weight:700}
+
+.cx-views{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+.cx-views button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font-weight:700;font-size:13px;cursor:pointer;transition:background .2s,transform .2s}
+.cx-views button:hover:not(:disabled){transform:translateY(-1px)}
+.cx-views button.on{background:#FFE29A;color:#14121F;border-color:#FFE29A}
+.cx-views button:disabled{opacity:.4;cursor:not-allowed}
+.cx-glow{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;opacity:.85;cursor:pointer}
+
+.cx-ba{position:relative;max-width:760px;margin:0 auto;cursor:ew-resize;user-select:none;touch-action:none;border-radius:6px;overflow:hidden}
+.cx-ba .cvp{margin:0;max-width:none}
+.cx-ba-before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0);filter:grayscale(.85) contrast(.95)}
+.cx-ba-before .cvp{height:100%}
+.cx-ba::after{content:"";position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:#FFD23F;box-shadow:0 0 18px rgba(255,210,63,.8)}
+.cx-ba-handle{position:absolute;top:50%;left:var(--x);z-index:2;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #fff;background:#FFD23F;color:#14121F;font-size:18px;font-weight:900;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:ew-resize}
+.cx-ba-tag{position:absolute;top:12px;z-index:2;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.cx-ba-tag.l{left:12px;background:#E5E7EB;color:#374151}.cx-ba-tag.r{right:12px;background:#FFD23F;color:#14121F}
+
+.cx-scan{display:grid;gap:16px}
+.cx-scan-paper{position:relative;max-width:760px;margin:0 auto;width:100%}
+.cx-gaze{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 20%,transparent 30%,rgba(10,10,20,.12))}
+.cx-dot{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle,rgba(239,68,68,.45),rgba(239,68,68,.12) 55%,transparent 70%);animation:cxDot .6s cubic-bezier(.3,1.5,.5,1) both}
+.cx-dot b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#EF4444;color:#fff;font-size:11px}
+.cx-dot.now{animation:cxDot .6s cubic-bezier(.3,1.5,.5,1) both,cxPulse 1s .6s infinite}
+@keyframes cxDot{from{transform:scale(0);opacity:0}}
+@keyframes cxPulse{50%{transform:scale(1.18)}}
+.cx-timer{position:absolute;top:10px;right:10px;min-width:44px;height:44px;padding:0 8px;border-radius:999px;display:grid;place-items:center;background:#14121F;color:#FFD23F;font:800 16px/1 ui-monospace,Menlo,monospace;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.cx-memory{max-width:760px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:6px;padding:18px 20px;border-radius:18px;background:rgba(255,226,154,.1);border:1px solid rgba(255,226,154,.35);animation:cxDot .5s both}
+.cx-memory>b{font-size:20px}.cx-memory>span{opacity:.8}
+.cx-verdict{margin:6px 0 4px;font-weight:700}
+.cx-memory .cx-btn{align-self:flex-start}
+
+.cx-bingo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cx-bingo span{position:relative;display:grid;place-items:center;min-height:52px;padding:6px;border-radius:10px;text-align:center;font-size:11.5px;font-weight:700;line-height:1.2;border:1.5px dashed var(--line);opacity:.7;word-break:break-word}
+.cx-bingo span.ok{opacity:1;border:1.5px solid #FFD23F;background:rgba(255,210,63,.12)}
+.cx-bingo span i{position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;background:#22A06B;color:#fff;transform:rotate(-14deg);animation:cxStamp .5s calc(.2s + var(--i)*70ms) cubic-bezier(.3,1.6,.5,1) both}
+@keyframes cxStamp{from{transform:scale(2.4) rotate(-40deg);opacity:0}}
+@media (max-width:640px){.cx-bingo{grid-template-columns:repeat(3,minmax(0,1fr))}.cx-glow{margin-left:0}}
+
+/* ==========================================================================
+   v7 — Voice interview with Horin
+   ========================================================================== */
+.vc-switch{display:inline-flex;gap:4px;padding:4px;margin-top:10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.vc-switch button{padding:7px 14px;border-radius:999px;border:0;background:none;color:inherit;font-weight:700;font-size:13px;cursor:pointer;opacity:.7}
+.vc-switch button.on{background:#FFE29A;color:#14121F;opacity:1}
+.vc{display:grid;gap:14px;padding:22px;border-radius:24px;background:radial-gradient(120% 90% at 20% 0%,rgba(139,92,246,.22),transparent 60%),rgba(255,255,255,.03);border:1px solid var(--line)}
+.vc-stage{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.vc-horin{position:relative;width:150px;height:150px;flex:none;display:grid;place-items:center}
+.vc-horin svg{position:relative;z-index:2;width:130px;height:130px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));animation:vcBob 3s ease-in-out infinite}
+@keyframes vcBob{50%{transform:translateY(-4px)}}
+.vc-ring{position:absolute;inset:6px;border-radius:50%;border:3px solid rgba(255,226,154,.55);transform:scale(var(--ring,1));transition:transform .08s linear;opacity:0}
+.vc-ring.r2{inset:-4px;border-color:rgba(139,92,246,.5);transition-duration:.18s}
+.vc-horin.m-listening .vc-ring{opacity:1}
+.vc-horin.m-asking .vc-ring,.vc-horin.m-feedback .vc-ring{opacity:.6;animation:vcPulse 1.2s ease-in-out infinite}
+@keyframes vcPulse{50%{transform:scale(1.12);opacity:.2}}
+.vc-horin.m-thinking svg{animation:vcThink 1s ease-in-out infinite}
+@keyframes vcThink{50%{transform:rotate(-6deg)}}
+.vc-eyes{animation:vcBlink 4s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes vcBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.vc-ear{transform-box:fill-box;transition:transform .4s cubic-bezier(.3,1.5,.5,1)}
+.vc-horin.m-listening .vc-ear.l{transform:rotate(-14deg) translateY(-4px);transform-origin:right center}
+.vc-horin.m-listening .vc-ear.r{transform:rotate(14deg) translateY(-4px);transform-origin:left center}
+.vc-bubble{position:relative;flex:1;min-width:220px;padding:16px 18px;border-radius:20px 20px 20px 6px;background:#FFFDF6;color:#1E1B3A;font-size:17px;line-height:1.45;box-shadow:6px 6px 0 rgba(0,0,0,.35);animation:vcIn .35s cubic-bezier(.3,1.4,.5,1) both}
+.vc-bubble b{font-weight:800}
+@keyframes vcIn{from{opacity:0;transform:scale(.9) translateX(-8px)}}
+.vc-status{margin:0;font-size:13px;opacity:.75}
+.vc-live{min-height:96px;max-height:220px;overflow:auto;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.25);border:1px dashed var(--line);font-size:15.5px;line-height:1.6}
+.vc-live p{margin:0}.vc-live i{opacity:.55}
+.vc-live mark{background:rgba(248,113,113,.3);color:inherit;border-bottom:2px solid #F87171;border-radius:3px;padding:0 2px}
+.vc-ph{opacity:.5}
+.vc-meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.vc-meters span{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.vc-meters b{font:800 22px/1 ui-monospace,Menlo,monospace}
+.vc-meters small{font-size:11.5px;opacity:.7}
+.vc-meters span.warn{border-color:#F59E0B;background:rgba(245,158,11,.1)}
+.vc-err{margin:0;padding:8px 12px;border-radius:12px;background:rgba(248,113,113,.14);color:#FCA5A5;font-size:13.5px}
+.vc-actions{display:flex;flex-wrap:wrap;gap:8px}
+.vc-go{font-size:15px;padding:12px 20px}
+.vc-stop{background:#F87171!important;color:#fff!important}
+.vc-said{margin-top:6px;font-size:14px;opacity:.85}.vc-said summary{cursor:pointer;font-weight:700}
+@media (max-width:640px){.vc-meters{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-horin{width:120px;height:120px}.vc-horin svg{width:104px;height:104px}}
+@media (prefers-reduced-motion:reduce){.vc *{animation:none!important}}

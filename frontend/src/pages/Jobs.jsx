@@ -26,10 +26,12 @@ export const CATEGORIES = [
   { id: "technician", major: "", kw: "mechanic technician", en: "Mechanic / Technician", bn: "মেকানিক / টেকনিশিয়ান" },
 ];
 
+const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering"]);
+
 export const getCH = (L) => ({
   ats: {
-    ic: "⚡",
-    t: L ? "১-ক্লিক" : "1-click",
+    ic: "🎯",
+    t: L ? "সরাসরি এটিএস" : "Direct to ATS",
     d: L
       ? "সরাসরি কোম্পানির নিজের হায়ারিং সিস্টেমে জমা হয় — অন্য কোনো সাইটে যেতে হয় না।"
       : "Goes straight into the company's own hiring system — no other site needed.",
@@ -108,6 +110,8 @@ function JobsBoard() {
     channel: "",
     type: initialType,
     kw: "",
+    cat: DEGREE_CATS.has(sp.get("cat")) ? sp.get("cat") : "",
+    company: sp.get("company") || "",
   });
 
   const [trackMode, setTrackMode] = useState(initialType === "internship" ? "internship" : "job");
@@ -122,6 +126,8 @@ function JobsBoard() {
     if (q != null) setF((o) => ({ ...o, q, major: "" }));
     const m = sp.get("major");
     if (m) setF((o) => ({ ...o, major: m, q: "" }));
+    const co = sp.get("company");
+    if (co) setF((o) => ({ ...o, company: co, major: "", q: "", kw: "", cat: "" }));
     const t = sp.get("type");
     if (t === "internship") {
       setTrackMode("internship");
@@ -185,16 +191,18 @@ function JobsBoard() {
     if (!cat) {
       setActiveJobCat(null);
       setActiveSubCat("any");
-      setF((o) => ({ ...o, major: "", q: "", kw: "" }));
+      setF((o) => ({ ...o, major: "", q: "", kw: "", cat: "" }));
       return;
     }
     setActiveJobCat(cat.id);
     setActiveSubCat("any");
+    // degree categories go to the server as cat=<id> (its majors OR job-title keywords), skill jobs as keywords
     setF((o) => ({
       ...o,
-      major: cat.major || "",
+      major: "",
       q: "",
       kw: cat.kw || "",
+      cat: DEGREE_CATS.has(cat.id) ? cat.id : "",
     }));
   };
 
@@ -239,6 +247,17 @@ function JobsBoard() {
       setActiveInternCat(null);
     }
   };
+
+  const companyName = data?.jobs?.[0]?.company?.name || (f.company ? f.company.replace(/-/g, " ") : "");
+  const catObj = CATEGORIES.find((c) => c.id && c.id === activeJobCat);
+  const elsewhereQ = f.company ? companyName : f.q || (catObj ? catObj.en : (f.kw ? f.kw.split(" ")[0] : ""));
+  const groups = f.company && data?.jobs?.length
+    ? Object.values(data.jobs.reduce((acc, j) => {
+      const id = j.category?.id || "other";
+      (acc[id] ||= [id, j.category ? (L ? j.category.bn : j.category.en) : (L ? "অন্যান্য" : "Other roles"), []])[2].push(j);
+      return acc;
+    }, {})).sort((a, b) => b[2].length - a[2].length)
+    : null;
 
   return (
     <div className="page jobs-page">
@@ -370,9 +389,10 @@ function JobsBoard() {
               const found = CATEGORIES.find((c) => c.id === catId);
               setF((o) => ({
                 ...o,
-                major: found ? found.major : "",
+                major: "",
                 q: "",
                 kw: found?.kw || "",
+                cat: DEGREE_CATS.has(catId) ? catId : "",
               }));
             }}
           >
@@ -444,6 +464,19 @@ function JobsBoard() {
           )}
         </div>
 
+        {f.company && (
+          <div className="jb-company-chip">
+            {data?.jobs?.[0]?.company?.logo
+              ? <img src={data.jobs[0].company.logo} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              : <span>🏢</span>}
+            <b>{data?.jobs?.[0]?.company?.name || f.company.replace(/-/g, " ")}</b>
+            <small>{L ? "এর সব ফ্রেশার জব" : "— all fresher openings"}</small>
+            <button type="button" onClick={() => { setF((o) => ({ ...o, company: "" })); const n = new URLSearchParams(sp); n.delete("company"); setSp(n); }}>
+              ✕ {L ? "সরাও" : "Clear"}
+            </button>
+          </div>
+        )}
+
         <p className="muted small">
           {data
             ? L
@@ -463,22 +496,36 @@ function JobsBoard() {
           )}
         </p>
 
-        <div className="job-grid">
-          {data?.jobs.map((j) => (
-            <JobCard
-              key={j.id}
-              j={j}
-              L={L}
-              CH={CH}
-              onOpen={() => (user ? setOpen(j) : nav(`/login?next=/jobs`))}
-            />
-          ))}
-          {data && data.jobs.length === 0 && (
-            <p className="muted">
-              {L ? "এই ফিল্টারের সাথে কোনো সার্কুলার পাওয়া যায়নি।" : "No jobs match these filters yet."}
-            </p>
-          )}
-        </div>
+        {elsewhereQ && <Elsewhere q={elsewhereQ} L={L} />}
+
+        {groups ? (
+          groups.map(([cid, label, list]) => (
+            <section key={cid} className="jb-cat">
+              <h3><span>{label}</span><em>{list.length}</em></h3>
+              <div className="job-grid">
+                {list.map((j) => (
+                  <JobCard key={j.id} j={j} L={L} CH={CH} onOpen={() => (user ? setOpen(j) : nav(`/login?next=/jobs`))} />
+                ))}
+              </div>
+            </section>
+          ))
+        ) : (
+          <div className="job-grid">
+            {data?.jobs.map((j) => (
+              <JobCard key={j.id} j={j} L={L} CH={CH} onOpen={() => (user ? setOpen(j) : nav(`/login?next=/jobs`))} />
+            ))}
+          </div>
+        )}
+        {data && data.jobs.length === 0 && (
+          <div className="jb-empty">
+            <span aria-hidden="true">🛰️</span>
+            <b>{f.company
+              ? (L ? "এই কোম্পানির এখন কোনো ফ্রেশার সার্কুলার নেই।" : "This company has no open fresher roles right now.")
+              : (L ? "এই ফিল্টারের সাথে এখন কোনো সার্কুলার নেই।" : "No jobs match these filters right now.")}</b>
+            <small>{L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় কোম্পানির পোর্টাল চেক করি। উপরের লিংক থেকে LinkedIn, Bdjobs, nextjobz-এও দেখে নিতে পারো।"
+              : "New openings appear here automatically — we check company career portals every hour. You can also look on LinkedIn, Bdjobs and nextjobz using the links above."}</small>
+          </div>
+        )}
       </div>
 
       {/* Tutorial & Guidance Modal */}
@@ -621,6 +668,26 @@ export function CompanyLogo({ company, className = "clogo2" }) {
         onError={() => setErr(true)}
       />
     </span>
+  );
+}
+
+/** Same search on the big job sites — we link out (their listings stay on their sites). Logos are each site's own icon. */
+function Elsewhere({ q, L }) {
+  const e = encodeURIComponent(q);
+  const sites = [
+    ["LinkedIn", "linkedin.com", `https://www.linkedin.com/jobs/search/?keywords=${e}&location=Bangladesh`],
+    ["Bdjobs", "bdjobs.com", `https://jobs.bdjobs.com/jobsearch.asp?txtsearch=${e}`],
+    ["nextjobz", "nextjobz.com.bd", `https://www.google.com/search?q=site%3Anextjobz.com.bd+${e}`],
+  ];
+  return (
+    <div className="jb-else">
+      <span>{L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`}</span>
+      {sites.map(([name, host, url]) => (
+        <a key={name} href={url} target="_blank" rel="noopener noreferrer">
+          <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" loading="lazy" />{name}<i aria-hidden="true">↗</i>
+        </a>
+      ))}
+    </div>
   );
 }
 
