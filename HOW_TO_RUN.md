@@ -143,3 +143,17 @@ NextJobz. Instead there is a **Job feeds** section in the admin (Admin → Jobs 
 **Featured companies & logos:** the home page strip lists every real company in the database (no demo rows). Clicking a
 company opens `/jobs?company=<slug>`. Logos are the company's own: the file downloaded from its website, or until then its
 site icon via Google's favicon service. Nothing is drawn.
+
+
+## Companies, real logos, other job sites (v7)
+
+- **246 companies:** the earlier 100 employers + Bangladesh's 100 business groups (Bashundhara, Beximco, Square, PRAN-RFL,
+  Meghna, City, Akij…) + more banks, retailers and pharma (`backend/apps/jobs/data/*.csv`). Websites are only filled in
+  where they were certain.
+- **Real logos, automatically:** every scheduler run (hourly) finds the official website of up to 20 companies that have
+  none (Wikidata, accepted only if the entry is the Bangladeshi company) and downloads the real logo for up to 25 companies
+  from their own website (apple-touch-icon → the logo image in the site header → site icon). Until then the company's own
+  site icon is shown. Nothing is drawn. Run it by hand with
+  `python manage.py shell -c "from apps.jobs.wikidata import *; print(fill_missing_websites(200)); print(fetch_missing_logos(300))"`.
+- **Jobs per company, by category:** `/jobs?company=<slug>` groups the company's openings by category.
+- **LinkedIn / Bdjobs / nextjobz:** the jobs page links to the same search on those sites (their listings stay on their sites).

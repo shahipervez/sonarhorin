@@ -22,11 +22,19 @@ class JobSerializer(serializers.ModelSerializer):
     job_type_label = serializers.CharField(source="get_job_type_display", read_only=True)
     major_list = serializers.ListField(read_only=True)
     my_status = serializers.SerializerMethodField()
+    category = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
         fields = ["id", "title", "company", "location", "remote", "job_type", "job_type_label", "major_list", "experience_max_years",
-                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "my_status"]
+                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "my_status",
+                  "category"]
+
+    def get_category(self, j):
+        from .categories import LABELS, categorize
+        cid = categorize(j)
+        en, bn = LABELS.get(cid, ("Other roles", "অন্যান্য"))
+        return {"id": cid, "en": en, "bn": bn}
 
     def get_channel(self, j):
         return j.effective_channel()

@@ -18,6 +18,7 @@ from django.core.files.base import ContentFile
 log = logging.getLogger("sonarhorin.logos")
 UA = "Mozilla/5.0 (compatible; SonarhorinLogoBot/1.0; +https://sonarhorin.com)"
 LINK_RX = re.compile(r"<link\b[^>]*>", re.I)
+IMG_RX = re.compile(r"<img\b[^>]*>", re.I)
 META_RX = re.compile(r"<meta\b[^>]*(?:property|name)=[\"']og:logo[\"'][^>]*>", re.I)
 ATTR_RX = re.compile(r"""(\w[\w-]*)\s*=\s*["']([^"']*)["']""")
 MIN_PX = 48
@@ -50,7 +51,15 @@ def icon_candidates(page_url, html):
     for tag in META_RX.findall(html or ""):
         a = {k.lower(): v for k, v in ATTR_RX.findall(tag)}
         if a.get("content"):
-            found.append((9_500, urllib.parse.urljoin(page_url, a["content"])))
+            found.append((9_600, urllib.parse.urljoin(page_url, a["content"])))
+    # the logo image the site itself shows in its header (first <img> whose src/alt/class/id says "logo")
+    for n, tag in enumerate(IMG_RX.findall(html or "")[:40]):
+        a = {k.lower(): v for k, v in ATTR_RX.findall(tag)}
+        src = a.get("src") or a.get("data-src")
+        hay = " ".join(a.get(k, "") for k in ("src", "alt", "class", "id")).lower()
+        if src and "logo" in hay and not src.startswith("data:") and not re.search(r"(partner|client|footer|sponsor|award)", hay):
+            found.append((9_700 - n, urllib.parse.urljoin(page_url, src)))
+            break
     return [u for _, u in sorted(found, key=lambda x: -x[0])]
 
 

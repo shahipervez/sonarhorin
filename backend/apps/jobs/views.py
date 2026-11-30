@@ -16,19 +16,7 @@ def _my_apps(user):
     return dict(JobApplication.objects.filter(user=user).values_list("job_id", "status"))
 
 
-# category id → (majors, title/industry keywords). Real imported jobs rarely carry majors, so keywords do most of the work.
-CATEGORIES = {
-    "it": (("CSE", "Computer Science"), ("software", "developer", "engineer", "programmer", "data", "qa ", "tester", "devops",
-                                          "frontend", "backend", "full stack", "mobile", "android", "ios", "web", "network",
-                                          "cloud", "machine learning", "analyst", "technology", "tech")),
-    "business": (("BBA", "Business"), ("business", "marketing", "sales", "management trainee", "mto", "finance", "account", "brand",
-                                        "commercial", "supply chain", "procurement", "human resource", "operations", "customer",
-                                        "bank", "executive")),
-    "agriculture": (("Agriculture",), ("agri", "agro", "farm", "crop", "food", "fisher", "poultry", "seed", "fertili")),
-    "textile": (("Textile",), ("textile", "garment", "apparel", "merchandis", "rmg", "knit", "fabric", "dyeing", "fashion")),
-    "engineering": (("EEE", "Mechanical", "Civil", "Electrical"), ("electrical", "mechanical", "civil", "eee", "power", "maintenance",
-                                                                    "production", "plant", "site engineer", "telecom")),
-}
+from .categories import CATEGORIES  # noqa: E402
 
 
 class JobListView(APIView):
@@ -58,7 +46,8 @@ class JobListView(APIView):
             for m in major:
                 hit |= Q(majors__icontains=m)
             for w in words:
-                hit |= Q(title__icontains=w) | Q(company__industry__icontains=w)
+                if w == w.strip():  # padded words like "it " only make sense in categorize()
+                    hit |= Q(title__icontains=w) | Q(company__industry__icontains=w)
             qs = qs.filter(hit)
         if (slug := p.get("company")):
             qs = qs.filter(company__slug=slug)

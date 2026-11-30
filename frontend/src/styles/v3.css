@@ -6338,3 +6338,45 @@ button.eyebrow-pill-btn:hover {
   }
 }
 
+
+/* ==========================================================================
+   v7 — Network: constellation map, icebreakers, "why connect" badges
+   ========================================================================== */
+.ncs{position:relative;margin:0 0 18px;border-radius:26px;overflow:hidden;color:#fff;
+  background:radial-gradient(70% 90% at 50% 50%,#2B2A72 0%,#14133A 60%,#0D0C26 100%);box-shadow:0 26px 50px -30px rgba(20,19,58,.7)}
+.ncs svg{display:block;width:100%;height:auto}
+.ncs-dust{fill:#fff;opacity:.35;animation:ncsTw 3s ease-in-out infinite;animation-delay:calc(var(--i)*-.17s)}
+@keyframes ncsTw{50%{opacity:.08}}
+.ncs-orbit{fill:none;stroke:rgba(255,255,255,.14);stroke-dasharray:3 6}
+.ncs-orbit.o2{stroke:rgba(255,255,255,.09)}
+.ncs-link{stroke:rgba(255,226,154,.45);stroke-width:1.5;stroke-dasharray:4 5;animation:ncsFlow 2s linear infinite}
+@keyframes ncsFlow{to{stroke-dashoffset:-18}}
+.ncs-star{cursor:pointer;animation:ncsPop .6s calc(var(--i)*60ms) cubic-bezier(.3,1.5,.5,1) both}
+@keyframes ncsPop{from{opacity:0;transform:scale(0)}}
+.ncs-star circle:first-child{stroke:rgba(255,255,255,.75);stroke-width:2;transition:stroke-width .2s}
+.ncs-star:hover circle:first-child{stroke:#FFE29A;stroke-width:4}
+.ncs-star text{font:800 10px Inter,sans-serif;fill:#fff;pointer-events:none}
+.ncs-star.in text{font-size:12px}
+.ncs-star.t-uni circle:first-child{stroke:#FFD23F;stroke-width:3}
+.ncs-star.t-major circle:first-child{stroke:#C4B5FD;stroke-width:3}
+.ncs-pending{fill:none;stroke:#86EFAC;stroke-width:2;stroke-dasharray:4 4;animation:ncsSpin 6s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ncsSpin{to{transform:rotate(360deg)}}
+.ncs-unread{fill:#EF4444;stroke:#14133A;stroke-width:2}
+.ncs-me circle{fill:#FFD23F;stroke:#fff;stroke-width:3}
+.ncs-me text{font:900 13px Inter,sans-serif;fill:#14133A}
+.ncs-me-glow{animation:ncsGlow 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ncsGlow{50%{transform:scale(1.25);opacity:.6}}
+.ncs-tip{position:absolute;z-index:3;transform:translate(-50%,calc(-100% - 26px));display:flex;flex-direction:column;gap:2px;min-width:170px;padding:9px 12px;border-radius:12px;background:#fff;color:#14141F;box-shadow:0 12px 28px rgba(0,0,0,.35);pointer-events:none;animation:ncsPop .2s both}
+.ncs-tip b{font-size:14px}.ncs-tip small{color:#6B7280;font-size:12px}.ncs-tip em{font-style:normal;font-size:11.5px;font-weight:800;color:#6D28D9}
+.ncs-legend{position:absolute;left:14px;bottom:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:rgba(255,255,255,.75)}
+.ncs-legend span{display:inline-flex;align-items:center;gap:6px}
+.ncs-legend i{width:10px;height:10px;border-radius:50%;border:2px solid #fff}
+.ncs-legend i.me{background:#FFD23F}.ncs-legend i.in{background:#60A5FA}.ncs-legend i.uni{border-color:#FFD23F}.ncs-legend i.major{border-color:#C4B5FD}
+.net-ice{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;scrollbar-width:none}
+.net-ice button{flex:none;padding:6px 11px;border-radius:999px;border:1.5px solid var(--line,#E8E4D8);background:#fff;font-size:12.5px;font-weight:700;cursor:pointer;transition:transform .15s,background .15s}
+.net-ice button:hover{transform:translateY(-2px);background:#FFF6D9}
+.net-why{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.net-why i{font-style:normal;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px}
+.net-why .uni{background:#FFF1C9;color:#8A5A00}.net-why .major{background:#EDE9FE;color:#5B21B6}.net-why .senior{background:#DCFCE7;color:#166534}
+@media (max-width:700px){.ncs-legend{position:static;padding:0 14px 12px}}
+.ncs-tip.below{transform:translate(-50%,30px)}

@@ -47,6 +47,7 @@ def _worker_loop():
         try:
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
+            _company_upkeep()
             boards = import_all() + _feeds()
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
@@ -62,6 +63,17 @@ def _worker_loop():
 
         # Sleep until next scheduled cycle
         time.sleep(INTERVAL_MINUTES * 60)
+
+
+def _company_upkeep():
+    """Find official websites for companies without one (Wikidata) and download real logos from their sites."""
+    try:
+        from apps.jobs.wikidata import fetch_missing_logos, fill_missing_websites
+        sites = fill_missing_websites(limit=20)
+        logos = fetch_missing_logos(limit=25)
+        log.info("company upkeep: %s websites found, %s logos saved", len(sites), logos)
+    except Exception as e:
+        log.error("company upkeep failed: %s", e)
 
 
 def _feeds():
