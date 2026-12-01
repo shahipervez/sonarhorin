@@ -691,12 +691,6 @@ function Elsewhere({ q, L }) {
   );
 }
 
-const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-const posted = (iso, L) => {
-  const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
-  return d < 1 ? (L ? "আজ পোস্ট হয়েছে" : "posted today") : (L ? `${d} দিন আগে পোস্ট` : `posted ${d}d ago`);
-};
-
 function JobCard({ j, onOpen, L, CH }) {
   const c = CH[j.channel];
   const dl = daysLeft(j.deadline);
@@ -739,9 +733,11 @@ function JobCard({ j, onOpen, L, CH }) {
         ))}
       </div>
       <footer>
-        <span className={`chbadge ${c.cls}`} title={c.d}>
-          {c.ic} {c.t}
-        </span>
+        {j.channel !== "portal" && (
+          <span className={`chbadge ${c.cls}`} title={c.d}>
+            {c.ic} {c.t}
+          </span>
+        )}
         {st === "needs_action" ? (
           <button className="btn btn-out sm" onClick={onOpen}>
             {L ? "পোর্টালে শেষ করো →" : "Finish on portal →"}
@@ -765,10 +761,6 @@ function JobCard({ j, onOpen, L, CH }) {
           </button>
         )}
       </footer>
-      {j.source_url && (
-        <p className="jc-src">✔ {L ? "আসল পোস্টিং" : "Original posting"}: <a href={j.source_url} target="_blank" rel="noopener noreferrer">{hostOf(j.source_url)}</a>
-          {j.posted_at && <> · {posted(j.posted_at, L)}</>}</p>
-      )}
     </article>
   );
 }

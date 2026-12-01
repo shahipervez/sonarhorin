@@ -611,13 +611,13 @@ details.qa p{font-size:14px;margin-top:8px}
 .clogo2{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;font-family:var(--serif);font-size:24px;color:#fff;background:var(--cc,var(--ink))}
 .clogo2.clogo-img-wrap{background:#fff;border:1px solid #ECEEF3;padding:3px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
 .clogo2.clogo-img-wrap img{width:100%;height:100%;object-fit:contain}
-.jcard h3{font-size:16px;line-height:1.25}
-.jcard header p{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.jcard h3{font-size:17px;line-height:1.3}
+.jcard header p{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .partner{font-size:10.5px;font-weight:800;color:#8A5A00;background:#FFF1CC;padding:1px 7px;border-radius:99px}
-.jmeta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink2)}
+.jmeta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2)}
 .jmeta .urgent{color:var(--red);font-weight:700}
 .jcard .tags{margin-top:0}.tag.g{background:var(--lime)}
-.jcard footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;border-top:1px dashed var(--line);padding-top:12px}
+.jcard footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:auto;border-top:1px dashed var(--line);padding-top:14px}
 .applied{font-size:13px;font-weight:800;color:var(--green2)}
 
 .apply-modal .h3{margin-top:4px}
@@ -695,7 +695,7 @@ details.qa p{font-size:14px;margin-top:8px}
 .cat-pop-list button.on{background:var(--cat-color);border-color:var(--cat-color);color:#fff}
 @keyframes catFade{from{opacity:0}}@keyframes catUp{from{opacity:0;transform:translateY(14px) scale(.97)}}
 @media (max-width:520px){.cat-pop-list{grid-template-columns:1fr}}
-.jc-apply{display:inline-flex;gap:6px;flex-wrap:wrap}
-.jc-apply a.btn{text-decoration:none}
-.jc-src{margin:8px 0 0;font-size:12px;color:var(--muted,#6B7280)}
-.jc-src a{color:#16794C;font-weight:700}
+.jc-apply{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+.jcard footer>.chbadge+.jc-apply{width:auto;margin-left:auto}
+.jcard footer .btn{font-size:13.5px;padding:10px 14px;line-height:1.2;white-space:nowrap;justify-content:center}
+.jc-apply a.btn{flex:1;text-decoration:none}
