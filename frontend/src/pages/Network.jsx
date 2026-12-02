@@ -39,10 +39,11 @@ const ICEBREAKERS = [
 ];
 
 /* ------------------------------------------------------------------ feed */
-function Composer({ user, L, onPosted }) {
+function Composer({ user, L, onPosted, defaultKind = "update" }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [kind, setKind] = useState("update");
+  const [kind, setKind] = useState(defaultKind);
+  useEffect(() => setKind(defaultKind), [defaultKind]);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -50,7 +51,7 @@ function Composer({ user, L, onPosted }) {
     setBusy(true);
     try {
       const p = await api("/api/network/posts/", { method: "POST", body: { text, kind, link } });
-      onPosted(p); setText(""); setLink(""); setKind("update"); setOpen(false);
+      onPosted(p); setText(""); setLink(""); setKind(defaultKind); setOpen(false);
     } catch (x) { toast(x.message); }
     setBusy(false);
   };
@@ -139,42 +140,37 @@ function PostCard({ p, L, onChange, onDelete, onMessage }) {
   );
 }
 
-function Feed({ user, L, onMessage }) {
-  const [scope, setScope] = useState("all");
+function Feed({ user, L, onMessage, scope, kind = "" }) {
   const [posts, setPosts] = useState(null);
   const [fresh, setFresh] = useState([]);
   const [end, setEnd] = useState(false);
-  const load = useCallback(async (s) => {
+  const q = `scope=${scope}${kind ? `&kind=${kind}` : ""}`;
+  const load = useCallback(async () => {
     setPosts(null); setFresh([]); setEnd(false);
-    const r = await api(`/api/network/posts/?scope=${s}`).catch(() => ({ posts: [] }));
+    const r = await api(`/api/network/posts/?${q}`).catch(() => ({ posts: [] }));
     setPosts(r.posts); setEnd(r.posts.length < 20);
-  }, []);
-  useEffect(() => { load(scope); }, [scope, load]);
+  }, [q]);
+  useEffect(() => { load(); }, [load]);
   // live: check for new posts every 20 s, show a "new posts" pill like LinkedIn
   useEffect(() => {
     if (!posts) return undefined;
     const top = posts[0]?.id || 0;
     const id = setInterval(async () => {
-      const r = await api(`/api/network/posts/?scope=${scope}&after=${Math.max(top, fresh[0]?.id || 0)}`).catch(() => null);
+      const r = await api(`/api/network/posts/?${q}&after=${Math.max(top, fresh[0]?.id || 0)}`).catch(() => null);
       if (r?.posts?.length) setFresh((f) => [...r.posts.filter((p) => !p.mine), ...f]);
     }, 20000);
     return () => clearInterval(id);
-  }, [posts, scope, fresh]);
+  }, [posts, q, fresh]);
   const older = async () => {
-    const r = await api(`/api/network/posts/?scope=${scope}&before=${posts[posts.length - 1].id}`);
+    const r = await api(`/api/network/posts/?${q}&before=${posts[posts.length - 1].id}`);
     setPosts((ps) => [...ps, ...r.posts]); setEnd(r.posts.length < 20);
   };
   const change = (np) => setPosts((ps) => ps.map((x) => (x.id === np.id ? np : x)));
   const del = async (p) => { if (!confirm(L ? "পোস্টটা ডিলিট করবে?" : "Delete this post?")) return; await api(`/api/network/posts/${p.id}/`, { method: "DELETE" }); setPosts((ps) => ps.filter((x) => x.id !== p.id)); };
 
   return (
-    <section className="li-feed">
-      <Composer user={user} L={L} onPosted={(p) => setPosts((ps) => [p, ...(ps || [])])} />
-      <div className="li-sort">
-        <span />
-        <button type="button" className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>{L ? "সবাই" : "Everyone"}</button>
-        <button type="button" className={scope === "network" ? "on" : ""} onClick={() => setScope("network")}>{L ? "আমার নেটওয়ার্ক" : "My network"}</button>
-      </div>
+    <>
+      <Composer user={user} L={L} defaultKind={kind || "update"} onPosted={(p) => setPosts((ps) => [p, ...(ps || [])])} />
       {fresh.length > 0 && (
         <button type="button" className="li-new" onClick={() => { setPosts((ps) => [...fresh, ...ps]); setFresh([]); scrollTo({ top: 0, behavior: "smooth" }); }}>
           ↑ {fresh.length} {L ? "নতুন পোস্ট" : fresh.length === 1 ? "new post" : "new posts"}
@@ -191,19 +187,18 @@ function Feed({ user, L, onMessage }) {
       )}
       {posts?.map((p) => <PostCard key={p.id} p={p} L={L} onChange={change} onDelete={del} onMessage={onMessage} />)}
       {posts?.length > 0 && !end && <button type="button" className="btn btn-out li-more" onClick={older}>{L ? "আরও পোস্ট" : "Show more posts"}</button>}
-    </section>
+    </>
   );
 }
 
 /* ------------------------------------------------------------------ messaging dock */
-function ChatWindow({ chat, L, onClose }) {
+/** Live chat for one conversation (DM or room): loads, polls every 3 s, sends. */
+function useChat(chat) {
   const [msgs, setMsgs] = useState([]);
-  const [text, setText] = useState("");
-  const [min, setMin] = useState(false);
   const last = useRef(0);
-  const box = useRef(null);
-  const path = chat.kind === "dm" ? `/api/network/dm/${chat.id}/` : `/api/network/rooms/${chat.id}/`;
+  const path = chat ? (chat.kind === "dm" ? `/api/network/dm/${chat.id}/` : `/api/network/rooms/${chat.id}/`) : null;
   useEffect(() => {
+    if (!path) return undefined;
     let alive = true; last.current = 0; setMsgs([]);
     const pull = async (first) => {
       try {
@@ -215,12 +210,49 @@ function ChatWindow({ chat, L, onClose }) {
     const id = setInterval(() => pull(false), 3000);
     return () => { alive = false; clearInterval(id); };
   }, [path]);
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length, min]);
-  const send = async (e) => {
-    e.preventDefault(); const t = text.trim(); if (!t) return; setText("");
-    try { const m = await api(path, { method: "POST", body: { text: t } }); last.current = Math.max(last.current, m.id); setMsgs((x) => [...x, m]); }
-    catch (x) { toast(x.message); setText(t); }
+  const send = async (t) => {
+    const m = await api(path, { method: "POST", body: { text: t } });
+    last.current = Math.max(last.current, m.id); setMsgs((x) => [...x, m]);
   };
+  return { msgs, send };
+}
+
+function Bubbles({ chat, msgs, L, box }) {
+  return (
+    <div className="li-msgs" ref={box}>
+      {!msgs.length && <p className="muted small center">{L ? "হাই বলো 👋" : "Say hi 👋"}</p>}
+      {msgs.map((m, i) => (
+        <div key={m.id} className={`msg ${m.mine ? "me" : ""}`}>
+          {chat.kind === "room" && !m.mine && (i === 0 || msgs[i - 1].sender.id !== m.sender.id) && <span className="who">{m.sender.full_name}</span>}
+          <p>{m.text}</p><time>{when(m.created_at)}</time>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SendBox({ onSend, L, ice }) {
+  const [text, setText] = useState("");
+  const submit = async (e) => {
+    e.preventDefault(); const t = text.trim(); if (!t) return; setText("");
+    try { await onSend(t); } catch (x) { toast(x.message); setText(t); }
+  };
+  return (
+    <>
+      {ice && <div className="net-ice">{ICEBREAKERS.map(([ic, en, bn, t]) => <button key={en} type="button" onClick={() => setText(t)}>{ic} {L ? bn : en}</button>)}</div>}
+      <form className="li-send" onSubmit={submit}>
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={L ? "মেসেজ লেখো…" : "Write a message…"} />
+        <button className="btn btn-ink sm" disabled={!text.trim()}>➤</button>
+      </form>
+    </>
+  );
+}
+
+function ChatWindow({ chat, L, onClose }) {
+  const [min, setMin] = useState(false);
+  const box = useRef(null);
+  const { msgs, send } = useChat(chat);
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length, min]);
   return (
     <div className={`li-chat ${min ? "min" : ""}`}>
       <header onClick={() => setMin((v) => !v)}>
@@ -231,22 +263,8 @@ function ChatWindow({ chat, L, onClose }) {
       </header>
       {!min && (
         <>
-          <div className="li-msgs" ref={box}>
-            {!msgs.length && <p className="muted small center">{L ? "হাই বলো 👋" : "Say hi 👋"}</p>}
-            {msgs.map((m, i) => (
-              <div key={m.id} className={`msg ${m.mine ? "me" : ""}`}>
-                {chat.kind === "room" && !m.mine && (i === 0 || msgs[i - 1].sender.id !== m.sender.id) && <span className="who">{m.sender.full_name}</span>}
-                <p>{m.text}</p><time>{when(m.created_at)}</time>
-              </div>
-            ))}
-          </div>
-          {chat.kind === "dm" && msgs.length < 2 && (
-            <div className="net-ice">{ICEBREAKERS.map(([ic, en, bn, t]) => <button key={en} type="button" onClick={() => setText(t)}>{ic} {L ? bn : en}</button>)}</div>
-          )}
-          <form className="li-send" onSubmit={send}>
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={L ? "মেসেজ লেখো…" : "Write a message…"} />
-            <button className="btn btn-ink sm" disabled={!text.trim()}>➤</button>
-          </form>
+          <Bubbles chat={chat} msgs={msgs} L={L} box={box} />
+          <SendBox onSend={send} L={L} ice={chat.kind === "dm" && msgs.length < 2} />
         </>
       )}
     </div>
@@ -292,6 +310,75 @@ function Dock({ ov, L, chats, setChats }) {
   );
 }
 
+/* ------------------------------------------------------------------ live chat (left column) */
+function LiveChatCard({ ov, L, onOpen }) {
+  const [room, setRoom] = useState(ov.rooms[0]?.slug || "general");
+  const chat = { kind: "room", id: room, title: ov.rooms.find((r) => r.slug === room)?.name || room };
+  const { msgs, send } = useChat(chat);
+  const box = useRef(null);
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length]);
+  return (
+    <div className="li-card li-live">
+      <div className="li-live-h"><b><i className="li-dot" /> {L ? "লাইভ চ্যাট" : "Live chat"}</b>
+        {ov.rooms.length > 1 && (
+          <select value={room} onChange={(e) => setRoom(e.target.value)} aria-label={L ? "রুম" : "Room"}>
+            {ov.rooms.map((r) => <option key={r.slug} value={r.slug}>#{r.name}</option>)}
+          </select>
+        )}
+      </div>
+      <Bubbles chat={chat} msgs={msgs.slice(-30)} L={L} box={box} />
+      <SendBox onSend={send} L={L} />
+      {ov.threads.length > 0 && (
+        <div className="li-live-dms">
+          <small>{L ? "তোমার চ্যাট" : "Your chats"}</small>
+          {ov.threads.slice(0, 5).map((t) => (
+            <button key={t.id} type="button" className="net-row" onClick={() => onOpen({ kind: "dm", id: t.id, title: t.full_name })}>
+              <Av p={t} size={30} /><span className="tx"><b>{t.full_name}</b><small>{t.last || t.major}</small></span>
+              {t.unread > 0 && <em className="badge">{t.unread}</em>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ messages (centre view) */
+function Inbox({ ov, L, start }) {
+  const list = [...ov.threads.map((t) => ({ kind: "dm", id: t.id, title: t.full_name, sub: t.last || t.major, unread: t.unread, p: t })),
+    ...ov.rooms.map((r) => ({ kind: "room", id: r.slug, title: r.name, sub: r.last || r.desc }))];
+  const [cur, setCur] = useState(start || list[0] || null);
+  useEffect(() => { if (start) setCur(start); }, [start]);
+  const { msgs, send } = useChat(cur);
+  const box = useRef(null);
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length, cur?.id]);
+  return (
+    <div className="li-card li-inboxc">
+      <aside>
+        <b>{L ? "মেসেজ" : "Messaging"}</b>
+        {list.map((c) => (
+          <button key={`${c.kind}${c.id}`} type="button" className={`net-row ${cur && cur.kind === c.kind && cur.id === c.id ? "on" : ""}`} onClick={() => setCur(c)}>
+            {c.kind === "room" ? <span className="room-ic">#</span> : <Av p={c.p} size={36} />}
+            <span className="tx"><b className="bn">{c.title}</b><small>{c.sub}</small></span>
+            {c.unread > 0 && <em className="badge">{c.unread}</em>}
+          </button>
+        ))}
+        {!ov.threads.length && <p className="net-empty">{L ? "কানেক্ট করলে এখানে ১:১ চ্যাট দেখাবে।" : "Connect with people to chat 1:1 here."}</p>}
+      </aside>
+      <section>
+        {cur ? (
+          <>
+            <header>{cur.kind === "room" ? <span className="room-ic">#</span> : <Av p={{ full_name: cur.title }} size={34} />}
+              <span className="tx"><b className="bn">{cur.title}</b><small><i className="li-dot" /> {L ? "লাইভ" : "Live"}</small></span></header>
+            <Bubbles chat={cur} msgs={msgs} L={L} box={box} />
+            <SendBox onSend={send} L={L} ice={cur.kind === "dm" && msgs.length < 2} />
+          </>
+        ) : <p className="net-empty center">{L ? "একটা চ্যাট বেছে নাও" : "Pick a conversation"}</p>}
+      </section>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ page */
 export default function Network() {
   const { user } = useAuth() || {};
@@ -301,6 +388,9 @@ export default function Network() {
   const [people, setPeople] = useState([]);
   const [q, setQ] = useState("");
   const [chats, setChats] = useState([]);
+  const [view, setView] = useState("feed"); // feed | jobs | messages
+  const [scope, setScope] = useState("all");
+  const [startChat, setStartChat] = useState(null);
 
   const loadOv = useCallback(() => api("/api/network/").then(setOv).catch(() => {}), []);
   useEffect(() => { document.body.classList.add("on-network"); return () => document.body.classList.remove("on-network"); }, []);
@@ -317,6 +407,7 @@ export default function Network() {
     if (!connected) { toast(L ? "মেসেজ দিতে আগে কানেক্ট করো" : "Connect first to send a message"); return; }
     setChats((cs) => [{ kind: "dm", id: p.id, title: p.full_name }, ...cs.filter((x) => !(x.kind === "dm" && x.id === p.id))].slice(0, 2));
   };
+  const openDock = (c) => setChats((cs) => [c, ...cs.filter((x) => !(x.kind === c.kind && x.id === c.id))].slice(0, 2));
 
   if (!ov) return <div className="page"><div className="wrap"><p className="muted">{L ? "নেটওয়ার্ক লোড হচ্ছে…" : "Loading your network…"}</p></div></div>;
 
@@ -347,10 +438,38 @@ export default function Network() {
               ))}
             </div>
           )}
+          <LiveChatCard ov={ov} L={L} onOpen={openDock} />
           <p className="small muted li-safe">🔒 {L ? "চ্যাটে কখনো NID, কার্ড নম্বর বা OTP দেবে না। চাকরির জন্য টাকা চাইলে সে প্রতারক।" : "Never share your NID, card number or OTP. Anyone asking for money for a job is a scammer."}</p>
         </aside>
 
-        <Feed user={user} L={L} onMessage={message} />
+        <section className="li-feed">
+          <nav className="li-bar" aria-label={L ? "নেটওয়ার্ক মেনু" : "Network menu"}>
+            <Link to="/" className="li-tab"><span aria-hidden="true">🏠</span>{L ? "হোম" : "Home"}</Link>
+            {[["feed", "📰", "Feed", "ফিড"], ["jobs", "💼", "Jobs", "জব"], ["messages", "💬", "Messages", "মেসেজ"]].map(([k, ic, en, bn]) => (
+              <button key={k} type="button" className={`li-tab ${view === k ? "on" : ""}`} onClick={() => { setView(k); setStartChat(null); }}>
+                <span aria-hidden="true">{ic}</span>{L ? bn : en}{k === "messages" && ov.unread > 0 && <em>{ov.unread}</em>}
+              </button>
+            ))}
+            {view !== "messages" && (
+              <span className="li-scope">
+                <button type="button" className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>{L ? "সবাই" : "Everyone"}</button>
+                <button type="button" className={scope === "network" ? "on" : ""} onClick={() => setScope("network")}>{L ? "আমার নেটওয়ার্ক" : "My network"}</button>
+              </span>
+            )}
+          </nav>
+          {view === "feed" && <Feed user={user} L={L} onMessage={message} scope={scope} />}
+          {view === "jobs" && (
+            <>
+              <div className="li-card li-jobs-h">
+                <b>{L ? "জব লিড — কমিউনিটি থেকে" : "Job leads from the community"}</b>
+                <p className="muted small">{L ? "কেউ কোনো ফ্রেশার সার্কুলার দেখলে এখানে শেয়ার করে। আসল পোস্টিংয়ের লিংক দিও।" : "People share fresher openings they spot. Always add the link to the real posting."}</p>
+                <Link to="/jobs" className="btn btn-ink sm">{L ? "সব ফ্রেশার জব দেখো" : "See all fresher jobs"} →</Link>
+              </div>
+              <Feed user={user} L={L} onMessage={message} scope={scope} kind="lead" />
+            </>
+          )}
+          {view === "messages" && <Inbox ov={ov} L={L} start={startChat} />}
+        </section>
 
         <aside className="li-right">
           <div className="li-card">

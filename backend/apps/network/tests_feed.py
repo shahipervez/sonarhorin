@@ -22,6 +22,7 @@ class FeedTests(TestCase):
         self.cc.post("/api/network/posts/", {"text": "Anyone hiring QA freshers?", "kind": "question"}, format="json")
         feed = self.cb.get("/api/network/posts/").json()["posts"]
         self.assertEqual(len(feed), 2)
+        self.assertEqual(len(self.cb.get("/api/network/posts/?kind=question").json()["posts"]), 1)
         net = self.cb.get("/api/network/posts/?scope=network").json()["posts"]
         self.assertEqual([x["author"]["full_name"] for x in net], ["Ana Rahman"])
         self.assertTrue(self.cb.post(f"/api/network/posts/{p['id']}/like/").json()["liked"])

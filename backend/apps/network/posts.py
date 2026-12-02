@@ -47,6 +47,9 @@ class Posts(APIView):
             for c in Connection.objects.filter(status="accepted").filter(to_user=me).values_list("from_user_id", flat=True):
                 ids.append(c)
             qs = qs.filter(author_id__in=ids)
+        k = request.query_params.get("kind", "")
+        if k in dict(Post.KINDS):
+            qs = qs.filter(kind=k)
         b = request.query_params.get("before", "")
         if b.isdigit():
             qs = qs.filter(id__lt=int(b))
