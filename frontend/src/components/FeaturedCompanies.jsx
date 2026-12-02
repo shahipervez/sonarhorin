@@ -557,7 +557,7 @@ export default function FeaturedCompanies() {
       {/* Elevated Compact Header */}
       <header className="fc-head fc-head-slim">
         <h2 id="fc-h">
-          {L ? <>শীর্ষ <em>কর্পোরেট</em> জব</> : <>Top <em>corporate</em> jobs</>}
+          {L ? <>শীর্ষ <em>জব</em></> : <>Top <em>jobs</em></>}
         </h2>
         <span className="fc-live">
           <i />
