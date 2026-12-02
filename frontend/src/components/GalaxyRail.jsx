@@ -18,6 +18,11 @@ const SHAPES = {
   agriculture: { arms: 2, wind: 1.4, ring: 0.82, tilt: 0.46, rot: -0.15 },
   textile: { arms: 4, wind: 3.6, tilt: 0.6, rot: 0.2 },
   engineering: { arms: 2, wind: 1.9, ring: 0.95, teeth: 12, tilt: 0.44, rot: 0.75 },
+  govt: { arms: 4, wind: 1.2, ring: 0.7, tilt: 0.5, rot: 0 },           // pillared, orderly — like a capitol dome
+  bank: { arms: 2, wind: 3.2, bar: 0.4, tilt: 0.42, rot: 0.5 },         // tight barred spiral — a vault
+  ngo: { arms: 5, wind: 1.6, tilt: 0.62, rot: -0.4 },                   // many open arms reaching out
+  telecom: { arms: 1, wind: 2.8, ring: 0.6, tilt: 0.5, rot: 0.1 },      // a signal wave with a ring
+  pharma: { arms: 3, wind: 2.9, ring: 0.88, tilt: 0.55, rot: -0.6 },    // capsule-shaped ring
 };
 const TAU = Math.PI * 2;
 
@@ -140,7 +145,7 @@ const morph = (fn) => (document.startViewTransition && !matchMedia("(prefers-red
 
 const fmtPay = (j, L) => {
   const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : n);
-  if (!j.salary_min) return L ? "আলোচনা সাপেক্ষে" : "Negotiable";
+  if (!j.salary_min) return "";
   return `৳${toBn(k(j.salary_min), L)}${j.salary_max ? `–${toBn(k(j.salary_max), L)}` : "+"}`;
 };
 const daysTo = (d) => (d ? Math.ceil((new Date(d) - new Date()) / 864e5) : null);

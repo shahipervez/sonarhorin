@@ -69,7 +69,7 @@ class FilterAndLogoTests(TestCase):
         self.assertEqual(r["count"], 1)
 
     def test_logo_url_uses_real_site_icon(self):
-        self.assertIn("domain=www.acme.com.bd", logo_url(self.a))
+        self.assertEqual(logo_url(self.a), "/api/jobs/logo/acme-soft/")
         self.assertEqual(logo_url(self.b), "")
 
     def test_featured_lists_real_companies_only(self):

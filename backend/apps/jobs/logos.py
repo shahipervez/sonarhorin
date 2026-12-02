@@ -79,11 +79,24 @@ def _usable(blob, ctype):
         return None
 
 
+# Sites that are NOT the company's own: their icon would be LinkedIn's / Facebook's logo, not the company's.
+NOT_COMPANY_HOSTS = ("linkedin.com", "facebook.com", "fb.com", "fb.me", "bdjobs.com", "nextjobz.com.bd", "google.com", "youtube.com",
+                     "twitter.com", "x.com", "instagram.com", "glassdoor.com", "indeed.com", "wikipedia.org", "skill.jobs")
+
+
+def own_site(url):
+    """The URL if it is the company's own website, else ''."""
+    host = urllib.parse.urlsplit(url or "").netloc.lower().split(":")[0]
+    if not host or any(host == h or host.endswith("." + h) for h in NOT_COMPANY_HOSTS):
+        return ""
+    return url
+
+
 def fetch_real_logo(company, extra_urls=(), fetch=None):
     """Find and store a real logo on company.logo. Returns True when one was saved."""
     fetch = fetch or fetch_bytes
-    urls = [u for u in extra_urls if u]
-    site = (company.website or "").strip()
+    urls = [u for u in extra_urls if u and own_site(u)]
+    site = own_site((company.website or "").strip())
     if site:
         try:
             html, _ = fetch(site)
@@ -115,13 +128,43 @@ def fetch_real_logo(company, extra_urls=(), fetch=None):
 
 
 def logo_url(company, request=None):
-    """URL of the company's REAL logo — downloaded from its own website and served from our DB
-    (/api/jobs/logo/<slug>/), or until then the company's own site icon. Never a drawn imitation."""
-    if company.logo_blob:
-        path = f"/api/jobs/logo/{company.slug}/?v={len(company.logo_blob)}"
-        return request.build_absolute_uri(path) if request else path
-    site = company.website or company.careers_url
-    host = urllib.parse.urlsplit(site).netloc if site else ""
-    if not host or host.endswith(".example"):
+    """URL of the company's REAL logo, always served by us at /api/jobs/logo/<slug>/: the logo downloaded from the
+    company's own website (stored in the DB). Not downloaded yet → that URL answers 404 (the UI shows initials) and starts
+    the download in the background. Never a drawn copy, never another site's icon (LinkedIn, Facebook…)."""
+    if not company.logo_blob and not own_site(company.website):
         return ""
-    return f"https://www.google.com/s2/favicons?domain={urllib.parse.quote(host)}&sz=128"
+    path = f"/api/jobs/logo/{company.slug}/" + (f"?v={len(company.logo_blob)}" if company.logo_blob else "")
+    return request.build_absolute_uri(path) if request else path
+
+
+# ---- on-demand download (non-blocking): the first visitor triggers it, failures are remembered for a day ----
+_POOL = None
+_BUSY = set()
+
+
+def fetch_in_background(company):
+    from concurrent.futures import ThreadPoolExecutor
+    from django.core.cache import cache
+    global _POOL
+    key = f"logo-try:{company.pk}"
+    if company.pk in _BUSY or cache.get(key) or not own_site(company.website):
+        return False
+    cache.set(key, 1, 60 * 60 * 24)
+    _BUSY.add(company.pk)
+    if _POOL is None:
+        _POOL = ThreadPoolExecutor(max_workers=3, thread_name_prefix="logo")
+
+    def run(pk):
+        from django.db import close_old_connections
+        from .models import Company
+        try:
+            c = Company.objects.get(pk=pk)
+            if not c.logo_blob:
+                fetch_real_logo(c)
+        except Exception as exc:
+            log.info("background logo fetch failed for %s: %s", pk, exc)
+        finally:
+            _BUSY.discard(pk)
+            close_old_connections()
+    _POOL.submit(run, company.pk)
+    return True

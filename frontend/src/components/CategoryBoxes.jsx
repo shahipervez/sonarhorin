@@ -123,6 +123,10 @@ export const CATEGORY_BOXES = {
       query: "it developer software",
     },
     {
+      id: "govt", icon: "🏛️", c: "#15803D", bgSoft: "#F0FDF4", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Govt Jobs", "সরকারি চাকরি"], sub: ["BCS, bank, ministry, railway", "বিসিএস, ব্যাংক, মন্ত্রণালয়, রেলওয়ে"], chip: ["", ""], major: "", kw: "",
+    },
+    {
       id: "business",
       icon: "📈",
       c: "#D97706",
@@ -135,6 +139,10 @@ export const CATEGORY_BOXES = {
       vacancies: ["38+ Roles", "৩৮+ পদ"],
       major: "Business Administration (BBA)",
       query: "business marketing sales finance",
+    },
+    {
+      id: "bank", icon: "🏦", c: "#0369A1", bgSoft: "#F0F9FF", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Banking & Finance", "ব্যাংকিং ও ফিন্যান্স"], sub: ["Officer, MTO, microfinance", "অফিসার, এমটিও, মাইক্রোফিন্যান্স"], chip: ["", ""], major: "", kw: "",
     },
     {
       id: "agriculture",
@@ -216,6 +224,14 @@ export const CATEGORY_BOXES = {
       id: "technician", icon: "🔧", c: "#475569", bgSoft: "#F8FAFC", borderSoft: "rgba(71, 85, 105, 0.2)",
       name: ["Mechanic / Technician", "মেকানিক / টেকনিশিয়ান"], sub: ["Auto, electric, AC", "অটো, ইলেকট্রিক, এসি"], chip: ["৳15k–35k", "৳১৫k–৩৫k"],
       major: "", kw: "mechanic technician",
+    },
+    {
+      id: "telecom", icon: "📡", c: "#7C3AED", bgSoft: "#F5F3FF", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Telecom", "টেলিকম"], sub: ["Network, NOC, sales", "নেটওয়ার্ক, এনওসি, সেলস"], chip: ["", ""], major: "", kw: "",
+    },
+    {
+      id: "pharma", icon: "💊", c: "#DB2777", bgSoft: "#FDF2F8", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Pharma & Health", "ফার্মা ও হেলথ"], sub: ["MPO, QC, hospital", "এমপিও, কিউসি, হাসপাতাল"], chip: ["", ""], major: "", kw: "",
     },
   ],
   internship: [

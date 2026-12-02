@@ -26,7 +26,7 @@ export const CATEGORIES = [
   { id: "technician", major: "", kw: "mechanic technician", en: "Mechanic / Technician", bn: "মেকানিক / টেকনিশিয়ান" },
 ];
 
-const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering"]);
+const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering", "govt", "bank", "ngo", "telecom", "pharma"]);
 
 export const getCH = (L) => ({
   ats: {
@@ -201,7 +201,7 @@ function JobsBoard() {
       ...o,
       major: "",
       q: "",
-      kw: cat.kw || "",
+      kw: DEGREE_CATS.has(cat.id) ? "" : cat.kw || "",
       cat: DEGREE_CATS.has(cat.id) ? cat.id : "",
     }));
   };
@@ -250,7 +250,7 @@ function JobsBoard() {
 
   const companyName = data?.jobs?.[0]?.company?.name || (f.company ? f.company.replace(/-/g, " ") : "");
   const catObj = CATEGORIES.find((c) => c.id && c.id === activeJobCat);
-  const elsewhereQ = f.company ? companyName : f.q || (catObj ? catObj.en : (f.kw ? f.kw.split(" ")[0] : ""));
+  const elsewhereQ = f.cat === "govt" ? "Govt jobs" : f.company ? companyName : f.q || (catObj ? catObj.en : (f.kw ? f.kw.split(" ")[0] : ""));
   const groups = f.company && data?.jobs?.length
     ? Object.values(data.jobs.reduce((acc, j) => {
       const id = j.category?.id || "other";
@@ -391,7 +391,7 @@ function JobsBoard() {
                 ...o,
                 major: "",
                 q: "",
-                kw: found?.kw || "",
+                kw: DEGREE_CATS.has(catId) ? "" : found?.kw || "",
                 cat: DEGREE_CATS.has(catId) ? catId : "",
               }));
             }}
@@ -496,7 +496,7 @@ function JobsBoard() {
           )}
         </p>
 
-        {elsewhereQ && <Elsewhere q={elsewhereQ} L={L} />}
+        {elsewhereQ && <Elsewhere q={elsewhereQ} L={L} govt={f.cat === "govt"} />}
 
         {groups ? (
           groups.map(([cid, label, list]) => (
@@ -672,16 +672,20 @@ export function CompanyLogo({ company, className = "clogo2" }) {
 }
 
 /** Same search on the big job sites — we link out (their listings stay on their sites). Logos are each site's own icon. */
-function Elsewhere({ q, L }) {
+function Elsewhere({ q, L, govt }) {
   const e = encodeURIComponent(q);
-  const sites = [
+  const sites = govt ? [
+    ["BPSC (BCS)", "bpsc.gov.bd", "https://bpsc.gov.bd/"],
+    ["Teletalk All Jobs", "teletalk.com.bd", "https://alljobs.teletalk.com.bd/"],
+    ["Bangladesh Bank", "bb.org.bd", "https://erecruitment.bb.org.bd/"],
+  ] : [
     ["LinkedIn", "linkedin.com", `https://www.linkedin.com/jobs/search/?keywords=${e}&location=Bangladesh`],
     ["Bdjobs", "bdjobs.com", `https://jobs.bdjobs.com/jobsearch.asp?txtsearch=${e}`],
     ["nextjobz", "nextjobz.com.bd", `https://www.google.com/search?q=site%3Anextjobz.com.bd+${e}`],
   ];
   return (
     <div className="jb-else">
-      <span>{L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`}</span>
+      <span>{govt ? (L ? "সরকারি চাকরির অফিসিয়াল সাইট:" : "Official government job sites:") : (L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`)}</span>
       {sites.map(([name, host, url]) => (
         <a key={name} href={url} target="_blank" rel="noopener noreferrer">
           <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" loading="lazy" />{name}<i aria-hidden="true">↗</i>

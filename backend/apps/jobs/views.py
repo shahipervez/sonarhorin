@@ -48,6 +48,8 @@ class JobListView(APIView):
             for w in words:
                 if w == w.strip():  # padded words like "it " only make sense in categorize()
                     hit |= Q(title__icontains=w) | Q(company__industry__icontains=w)
+                    if p.get("cat") == "govt":
+                        hit |= Q(company__name__icontains=w)
             qs = qs.filter(hit)
         if (slug := p.get("company")):
             qs = qs.filter(company__slug=slug)
@@ -241,9 +243,15 @@ class FeaturedCompaniesView(APIView):
 def company_logo(request, slug):
     """Serve a company's real logo from the database (public, cacheable). SVGs are sandboxed."""
     from django.http import Http404, HttpResponse
-    c = Company.objects.filter(slug=slug).only("logo_blob", "logo_mime").first()
-    if not c or not c.logo_blob:
+    c = Company.objects.filter(slug=slug).first()
+    if not c:
         raise Http404
+    if not c.logo_blob:
+        from .logos import fetch_in_background
+        fetch_in_background(c)  # the next visit gets the real logo
+        r = HttpResponse(status=404)
+        r["Cache-Control"] = "no-store"
+        return r
     r = HttpResponse(bytes(c.logo_blob), content_type=c.logo_mime or "image/png")
     r["Cache-Control"] = "public, max-age=604800"
     r["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"

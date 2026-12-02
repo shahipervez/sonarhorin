@@ -11,17 +11,27 @@ import { STORY_SETS } from "../../components/StoryRail";
  * Also counts today's jobs per category and reports them via onCount(total, perCategory).
  */
 const TAU = Math.PI * 2;
-export const FALLBACK = { it: 42, business: 38, agriculture: 19, textile: 31, engineering: 27 };
+// No invented numbers: a galaxy with no jobs right now shows 0.
+export const FALLBACK = {};
 const KEYS = {
   it: /(software|developer|engineer.*(software|web|data)|it\b|computer|cse|data|qa|devops|frontend|backend|programmer|ai|ml)/i,
   business: /(business|bba|marketing|sales|finance|account|hr|management|trainee|executive|brand)/i,
   agriculture: /(agri|farm|crop|fisher|livestock|food)/i,
   textile: /(textile|garment|rmg|merchandis|apparel|knit|fabric|fashion)/i,
   engineering: /(eee|electrical|civil|mechanical|engineer|electronic|power|site)/i,
+  govt: /^\s*govt\b/i,
+  bank: /^\s*bank\b/i,
+  ngo: /^\s*ngo\b/i,
+  telecom: /^\s*telecom\b/i,
+  pharma: /^\s*pharma\b/i,
 };
+const SERVER_FIRST = new Set(["govt", "bank", "ngo", "telecom", "pharma"]);
 
 export function catOf(job) {
-  const s = `${job.title || ""} ${(job.major_list || []).join(" ")} ${job.category || ""}`;
+  // the API already labels each job (govt, bank, ngo, telecom, pharma…) — trust it first
+  const sc = job.category?.id || job.category;
+  if (typeof sc === "string" && (SERVER_FIRST.has(sc) || sc in KEYS)) return sc;
+  const s = `${job.title || ""} ${(job.major_list || []).join(" ")}`;
   for (const k of Object.keys(KEYS)) if (KEYS[k].test(s)) return k;
   return null;
 }
@@ -41,7 +51,7 @@ export default function JobStarSky({ onCount, introT0 = null }) {
   const counts = useMemo(() => {
     const g = Object.fromEntries(cats.map((c) => [c.id, 0]));
     (jobs || []).forEach((j) => { const k = catOf(j); if (k && k in g) g[k]++; });
-    cats.forEach((c) => { if (!g[c.id]) g[c.id] = FALLBACK[c.id]; });
+    cats.forEach((c) => { if (!g[c.id]) g[c.id] = FALLBACK[c.id] || 0; });
     return g;
   }, [jobs, cats]);
 

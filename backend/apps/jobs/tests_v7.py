@@ -82,3 +82,30 @@ class LogoServingTests(TestCase):
         self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/png"))
         self.assertIn("sandbox", r["Content-Security-Policy"])
         self.assertEqual(APIClient().get("/api/jobs/logo/nope/").status_code, 404)
+
+
+class V9Tests(TestCase):
+    def test_social_sites_never_used_for_logos(self):
+        from .logos import logo_url, own_site
+        c = Company.objects.create(name="Li Only", website="https://www.linkedin.com/company/li-only")
+        self.assertEqual(own_site(c.website), "")
+        self.assertEqual(logo_url(c), "")
+        c2 = Company.objects.create(name="Own Site", website="https://own.com.bd")
+        self.assertEqual(logo_url(c2), "/api/jobs/logo/own-site/")
+
+    def test_missing_logo_404_starts_background_fetch(self):
+        from rest_framework.test import APIClient
+        Company.objects.create(name="Bg Co", website="https://bg.com.bd")
+        with mock.patch("apps.jobs.logos.fetch_in_background") as bg:
+            r = APIClient().get("/api/jobs/logo/bg-co/")
+        self.assertEqual(r.status_code, 404)
+        bg.assert_called_once()
+
+    def test_govt_category(self):
+        from rest_framework.test import APIClient
+        from .models import Job
+        gov = Company.objects.get(name="Bangladesh Bank")
+        Job.objects.create(company=gov, title="Assistant Director")
+        r = APIClient().get("/api/jobs/?cat=govt").json()
+        self.assertEqual([j["category"]["id"] for j in r["jobs"]], ["govt"])
+        self.assertTrue(Company.objects.filter(name="Nascenia").exists())

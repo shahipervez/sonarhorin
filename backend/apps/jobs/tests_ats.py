@@ -132,4 +132,6 @@ class RealLogoTests(TestCase):
     def test_api_never_returns_drawn_logo_paths(self):
         Job.objects.create(company=self.co, title="Trainee")
         d = APIClient().get("/api/jobs/").data["jobs"][0]["company"]
-        self.assertEqual(d["logo"], "")
+        # only our own real-logo endpoint (404 until the real logo is downloaded) — never a drawn /logos/*.svg
+        self.assertNotIn("/logos/", d["logo"])
+        self.assertTrue(d["logo"] == "" or "/api/jobs/logo/" in d["logo"])

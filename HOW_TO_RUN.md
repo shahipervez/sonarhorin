@@ -171,3 +171,17 @@ site icon via Google's favicon service. Nothing is drawn.
   once after deploying; the scheduler keeps going hourly. An admin can also upload a company's official logo file.
 - **Network** is now LinkedIn-style: feed with posts (update / win / job lead / question / tip), likes, comments, and a
   messaging dock with live chats and rooms. Admins can hide posts/comments.
+
+
+## v9 — more galaxies, govt jobs, IT firms, logo fixes, internship story
+
+- **Home galaxies:** 10 categories (IT, Business, Agriculture, Textile, Engineering, **Govt Jobs, Banking, NGO, Telecom,
+  Pharma & Health**). The made-up "42 open today" counts are gone — each galaxy shows its real number of open jobs.
+- **Govt jobs:** a `govt` category (ministries, BPSC/BCS, state banks, railway, power, police…) plus 15 government
+  employers. The jobs page links to the official sites (BPSC, Teletalk All Jobs, Bangladesh Bank e-recruitment).
+- **IT firms:** 24 more Bangladeshi IT firms / tech startups (REVE, Nascenia, ReliSource, Monstarlab, Kona, weDevs…).
+- **Logos:** a company's LinkedIn/Facebook page is never used as its website or logo (that's why LinkedIn's logo showed),
+  and the Google favicon fallback (blurry globe) is gone. `/api/jobs/logo/<slug>/` serves the real logo from the DB; if it
+  isn't downloaded yet it answers 404 (UI shows initials) and downloads it from the company's own site in the background.
+  Wikidata is now also asked for companies whose only "website" was a LinkedIn page.
+- **Internships:** the left "mission control" duplicate is replaced by Rafi's cartoon story; planets stay on the right.
