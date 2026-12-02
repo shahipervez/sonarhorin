@@ -53,8 +53,8 @@ export const JOB_CATEGORIES = [
   },
   {
     id: "textile",
-    titleEn: "Textile & Apparel Job",
-    titleBn: "টেক্সটাইল ও মার্চেন্ডাইজিং জব",
+    titleEn: "Garments Industry Job",
+    titleBn: "গার্মেন্টস ইন্ডাস্ট্রি জব",
     icon: "🧵",
     tagEn: "Export Sector · Global Hub",
     tagBn: "রপ্তানি খাত · গ্লোবাল হাব",

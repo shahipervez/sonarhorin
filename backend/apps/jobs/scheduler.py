@@ -91,7 +91,7 @@ def _nextjobz():
     """NextJobz public job sitemap (robots.txt respected) — up to NEXTJOBZ_PAGES_PER_RUN new job pages per cycle."""
     try:
         from apps.jobs.nextjobz import import_nextjobz
-        return [import_nextjobz(max_pages=int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "400")))]
+        return [import_nextjobz(max_pages=int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500")))]
     except Exception as e:
         log.error("NextJobz import failed: %s", e)
         return []

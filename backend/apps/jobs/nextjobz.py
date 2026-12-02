@@ -131,7 +131,7 @@ def _company(name):
     return Company.objects.create(name=name, slug=slug, industry="")
 
 
-def import_nextjobz(max_pages=400, fetch=A.http, sleep=time.sleep, now=None):
+def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
     """One polite pass: read the sitemap, fetch pages we don't have yet (or that changed), close vanished jobs."""
     now = now or timezone.now()
     stats = {"feed": "NextJobz", "created": 0, "updated": 0, "closed": 0, "skipped": 0, "listed": 0, "error": ""}

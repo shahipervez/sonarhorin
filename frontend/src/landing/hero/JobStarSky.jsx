@@ -45,13 +45,13 @@ export default function JobStarSky({ onCount, introT0 = null }) {
   const cats = STORY_SETS.job;
 
   useEffect(() => {
-    api("/api/jobs/").then((d) => setJobs(d.jobs || [])).catch(() => setJobs([]));
+    // real totals per category from the server (same rule as each job's label), not just the first page of jobs
+    api("/api/jobs/categories/").then((d) => setJobs(d.categories || [])).catch(() => setJobs([]));
   }, []);
 
   const counts = useMemo(() => {
-    const g = Object.fromEntries(cats.map((c) => [c.id, 0]));
-    (jobs || []).forEach((j) => { const k = catOf(j); if (k && k in g) g[k]++; });
-    cats.forEach((c) => { if (!g[c.id]) g[c.id] = FALLBACK[c.id] || 0; });
+    const by = Object.fromEntries((jobs || []).map((c) => [c.id, c.count]));
+    const g = Object.fromEntries(cats.map((c) => [c.id, by[c.id] || 0]));
     return g;
   }, [jobs, cats]);
 

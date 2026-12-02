@@ -7,7 +7,7 @@ class Command(BaseCommand):
     help = "Import NextJobz jobs from its public job sitemap (robots.txt respected, polite delay). Use --max to fill faster."
 
     def add_arguments(self, parser):
-        parser.add_argument("--max", type=int, default=400, help="job pages to read this run (default 400)")
+        parser.add_argument("--max", type=int, default=100000, help="job pages to read this run (default: all listed)")
 
     def handle(self, *args, **o):
         s = import_nextjobz(max_pages=o["max"])

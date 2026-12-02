@@ -13,8 +13,8 @@ export const CATEGORIES = [
   { id: "", major: "", en: "All Categories", bn: "সকল ক্যাটাগরি" },
   { id: "it", major: "Computer Science & Engineering", en: "IT & Software", bn: "আইটি ও সফটওয়্যার" },
   { id: "business", major: "Business Administration (BBA)", en: "Business & Growth", bn: "বিজনেস ও মার্কেটিং" },
-  { id: "agriculture", major: "Agriculture & Agribusiness", en: "Agriculture & Biotech", bn: "কৃষি ও এগ্রি-টেক" },
-  { id: "textile", major: "Textile & Apparel", en: "Textile & Apparel", bn: "টেক্সটাইল ও গার্মেন্টস" },
+  { id: "agriculture", major: "Agriculture & Agribusiness", en: "Agriculture", bn: "কৃষি" },
+  { id: "textile", major: "Textile & Apparel", en: "Garments Industry", bn: "গার্মেন্টস ইন্ডাস্ট্রি" },
   { id: "engineering", major: "Electrical / Mechanical", en: "Engineering & Tech", bn: "ইঞ্জিনিয়ারিং ও টেক" },
   // skill & service jobs: no degree major — matched by keywords instead
   { id: "driver", major: "", kw: "driver", en: "Driver", bn: "ড্রাইভার" },
@@ -602,8 +602,8 @@ function JobsBoard() {
                   <b>{L ? "সঠিক ক্যাটাগরি ও ফিল্টার বেছে নাও" : "Choose the right category & filters"}</b>
                   <p>
                     {L
-                      ? "তোমার ফিল্ড অনুযায়ী (IT, Business, Agriculture, Textile, Engineering) ফিল্টার করো। শুধু ফ্রেশারদের জন্য উন্মুক্ত পদগুলো দেখো।"
-                      : "Filter according to your field (IT, Business, Agriculture, Textile, Engineering). View only 0-experience fresher roles."}
+                      ? "তোমার ফিল্ড অনুযায়ী (IT, Business, Agriculture, Garments, Engineering) ফিল্টার করো। শুধু ফ্রেশারদের জন্য উন্মুক্ত পদগুলো দেখো।"
+                      : "Filter according to your field (IT, Business, Agriculture, Garments, Engineering). View only 0-experience fresher roles."}
                   </p>
                 </div>
               </div>

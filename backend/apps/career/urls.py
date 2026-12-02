@@ -10,6 +10,8 @@ urlpatterns = [
     path("tailor/", views.TailorListCreate.as_view()),
     path("tailor/<int:pk>/", views.TailorDetail.as_view()),
     path("tailor/<int:pk>/export/", views.TailorExport.as_view()),
+    path("tailor/<int:pk>/bullet/", views.TailorBullet.as_view()),
+    path("tailor/<int:pk>/gap/", views.TailorGap.as_view()),
     path("kits/", views.KitListCreate.as_view()),
     path("kits/<int:pk>/", views.KitDetail.as_view()),
     path("kits/<int:pk>/practice/", views.Practice.as_view()),

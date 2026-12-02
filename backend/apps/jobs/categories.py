@@ -43,8 +43,13 @@ CATEGORY_LIST = [
     ("media", "Media / Advertising / Events", "মিডিয়া / বিজ্ঞাপন / ইভেন্ট", "🎬", (), ("media", "journalist", "reporter", "content", "copywriter", "advertis", "event")),
     ("research", "Research / Consultancy", "রিসার্চ / কনসালটেন্সি", "🔬", (), ("research", "consultant", "analyst")),
     ("hospitality", "Hospitality / Travel / Tourism", "হসপিটালিটি / ট্রাভেল / ট্যুরিজম", "🏨", (), ("hotel", "hospitality", "travel", "tourism", "restaurant", "waiter", "waitress", "airline", "cabin crew")),
-    ("textile", "Garments / Textile", "গার্মেন্টস / টেক্সটাইল", "🧵", ("Textile",), ("textile", "garment", "apparel", "merchandis", "rmg", "knit", "fabric", "dyeing", "fashion", "sewing")),
-    ("agriculture", "Agro (Plant / Animal / Fisheries)", "কৃষি (উদ্ভিদ / প্রাণী / মৎস্য)", "🌾", ("Agriculture",), ("agri", "agro", "farm", "crop", "fisher", "poultry", "seed", "fertili", "veterinary", "dairy")),
+    ("textile", "Garments Industry", "গার্মেন্টস ইন্ডাস্ট্রি", "🧵", ("Textile",),
+     ("textile", "garment", "apparel", "merchandis", "rmg", "knit", "woven", "denim", "sweater", "fabric", "dyeing", "fashion",
+      "sewing", "spinning", "washing", "embroidery", "industrial engineer", "cutting master", "finishing", "quality inspector",
+      "line chief", "production planning (rmg)", "জিএম গার্মেন্টস", "গার্মেন্টস")),
+    ("agriculture", "Agriculture (Plant / Animal / Fisheries)", "কৃষি (উদ্ভিদ / প্রাণী / মৎস্য)", "🌾", ("Agriculture",),
+     ("agri", "agro", "agronom", "farm", "crop", "fisher", "fish ", "aquaculture", "hatchery", "poultry", "livestock", "cattle",
+      "dairy", "seed", "fertili", "pesticide", "feed mill", "veterinar", "dvm", "horticultur", "tea garden", "irrigation", "কৃষি")),
     ("production", "Production / Operation", "প্রোডাকশন / অপারেশন", "🏭", (), ("production", "operation", "plant ", "factory", "quality control", "qc ")),
     ("engineering", "Engineer / Architect", "ইঞ্জিনিয়ার / আর্কিটেক্ট", "⚙️", ("EEE", "Mechanical", "Civil", "Electrical", "Architecture"),
      ("electrical", "mechanical", "civil", "eee", "power", "maintenance", "site engineer", "architect", "engineer", "cement", "steel")),
@@ -63,15 +68,43 @@ DIVISIONS = [("Dhaka", ("dhaka", "gazipur", "narayanganj", "savar", "tongi")), (
              ("Rangpur", ("rangpur", "dinajpur")), ("Mymensingh", ("mymensingh", "jamalpur", "netrokona"))]
 
 
+# a garments factory's "Production Officer" or "Executive" is a Garments Industry job; an agro firm's "Sales Officer"
+# is an Agriculture job — the employer's industry beats these general job titles
+INDUSTRY_FIRST = ("textile", "agriculture")
+GENERAL_TITLES = {"production", "engineering", "business", "admin", "commercial", "supply_chain", "marketing", "research",
+                  "mechanic", "electrician", "data_entry", "other"}
+INDUSTRY_WORDS = {
+    "textile": ("garment", "apparel", "textile", "knit", "denim", "sweater", "fashion", "spinning", "composite", "rmg", "fabric", "washing"),
+    "agriculture": ("agro", "agri", "poultry", "fisher", "feed", "seed", "dairy", "hatchery", "fertili", "crop", "livestock", "tea estate"),
+}
+
+
+STRONG_TITLE = {
+    "agriculture": ("veterinar", "dvm", "agronom", "poultry", "fisheries", "aquaculture", "hatchery", "livestock"),
+    "textile": ("garment", "sewing", "merchandis", "knitting", "apparel", "rmg", "denim"),
+}
+
+
 def categorize(job):
-    """Best category for one job: government employers first, then title keywords, majors, company industry."""
+    """Best category for one job: government employers first, then title keywords (employer industry wins over
+    general titles for Garments / Agriculture), majors, company industry."""
     who = f" {(job.company.name or '').lower()} {(job.company.industry or '').lower()} "
     if any(w in who for w in LABEL_WORDS["govt"]):
         return "govt"
     title = f" {job.title.lower()} "
-    for cid, _, _, _, majors, words in CATEGORY_LIST:
+    for cid, words in STRONG_TITLE.items():  # "Veterinary Doctor" is Agriculture, "Garments Accountant"… stays below
         if any(w in title for w in words):
             return cid
+    title_cat = next((cid for cid, _, _, _, _, words in CATEGORY_LIST if any(w in title for w in words)), None)
+    if title_cat is None or title_cat in GENERAL_TITLES:
+        for cid in INDUSTRY_FIRST:  # "Sewing Machine Operator", "Hatchery Technician"
+            if any(w in title for w in LABEL_WORDS[cid]):
+                return cid
+        for cid in INDUSTRY_FIRST:
+            if any(w in who for w in INDUSTRY_WORDS[cid]):
+                return cid
+    if title_cat:
+        return title_cat
     for cid, _, _, _, majors, _ in CATEGORY_LIST:
         if job.majors and any(m.lower() in job.majors.lower() for m in majors):
             return cid

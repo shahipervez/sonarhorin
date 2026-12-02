@@ -134,3 +134,21 @@ class DirectoryTests(TestCase):
         self.assertEqual([j["title"] for j in r["jobs"]], ["Junior Software Engineer"])
         r = APIClient().get("/api/jobs/?division=Chattogram").json()
         self.assertEqual([j["title"] for j in r["jobs"]], ["Delivery Rider"])
+
+
+class GarmentsAgroTests(TestCase):
+    def test_industry_beats_general_titles(self):
+        from .categories import categorize, LABELS
+        from .models import Job
+        g = Company.objects.create(name="Ha-Meem Knit Composite", industry="Garments")
+        a = Company.objects.create(name="Kazi Farms Poultry", industry="Agro")
+        i = Company.objects.create(name="Some Software Ltd", industry="IT")
+        j = lambda c, t: Job(company=c, title=t)
+        self.assertEqual(categorize(j(g, "Production Officer")), "textile")
+        self.assertEqual(categorize(j(g, "Executive")), "textile")
+        self.assertEqual(categorize(j(g, "Accounts Officer")), "accounting")  # a real function stays itself
+        self.assertEqual(categorize(j(a, "Sales Officer")), "agriculture")
+        self.assertEqual(categorize(j(i, "Sewing Machine Operator")), "textile")
+        self.assertEqual(categorize(j(i, "Hatchery Technician")), "agriculture")
+        self.assertEqual(categorize(j(i, "Veterinary Doctor (DVM)")), "agriculture")
+        self.assertEqual(LABELS["textile"][0], "Garments Industry")

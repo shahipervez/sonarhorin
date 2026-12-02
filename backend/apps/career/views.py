@@ -146,6 +146,49 @@ class TailorListCreate(AIThrottled, generics.ListCreateAPIView):
         return Response(TailoredSerializer(t).data, status=201)
 
 
+def _rescore(t, content):
+    from .match import match_report
+    kw = t.analysis.get("keywords", [])
+    matched, missing = services.keyword_match(content, kw)
+    return {**t.analysis, "matched": [services.pretty(k) for k in matched], "missing": [services.pretty(k) for k in missing],
+            "score_after": services.ats_score(content, kw), "report": match_report(content, t.job_title, t.job_text, kw)}
+
+
+class TailorBullet(AIThrottled, APIView):
+    """POST {text} → 2–3 stronger, truthful versions of one bullet + a tip."""
+
+    def post(self, request, pk):
+        from .match import improve_bullet
+        t = get_object_or_404(TailoredResume, pk=pk, user=request.user)
+        text = str(request.data.get("text", "")).strip()
+        if len(text.split()) < 3:
+            return Response({"detail": "Pick a bullet with a few words."}, status=400)
+        return Response(improve_bullet(text, t.job_title, t.analysis.get("keywords", []), t.content))
+
+
+class TailorGap(APIView):
+    """POST {keyword, evidence?, target? ("exp:0"/"proj:1"), save_master?} — the user confirms they really have a
+    skill the job asks for. Added to this CV (and the master CV if asked), then everything is re-scored."""
+
+    def post(self, request, pk):
+        from .match import apply_gap
+        t = get_object_or_404(TailoredResume, pk=pk, user=request.user)
+        kw, ev = request.data.get("keyword", ""), request.data.get("evidence", "")
+        try:
+            content = apply_gap(t.content, kw, ev, request.data.get("target", ""))
+        except ValueError as e:
+            return Response({"detail": str(e)}, status=400)
+        t.content, t.analysis = content, _rescore(t, content)
+        t.save(update_fields=["content", "analysis", "updated_at"])
+        if request.data.get("save_master") and t.resume_id:
+            r = t.resume
+            master = apply_gap(r.profile or {}, kw)  # master CV: the skill only (its item order differs)
+            master.pop("cover_letter", None)
+            r.profile = master
+            r.save(update_fields=["profile", "updated_at"])
+        return Response(TailoredSerializer(t).data)
+
+
 class TailorDetail(generics.RetrieveUpdateDestroyAPIView):
     """PATCH {content?, template?} — edits are re-scored against the same job keywords."""
 
@@ -161,11 +204,7 @@ class TailorDetail(generics.RetrieveUpdateDestroyAPIView):
             cover = str(content.get("cover_letter", t.content.get("cover_letter", "")))[:2500]
             content = services.normalize_profile(content)
             content["cover_letter"] = cover
-            kw = t.analysis.get("keywords", [])
-            matched, missing = services.keyword_match(content, kw)
-            analysis = {**t.analysis, "matched": [services.pretty(k) for k in matched], "missing": [services.pretty(k) for k in missing],
-                        "score_after": services.ats_score(content, kw)}
-            s.save(content=content, analysis=analysis)
+            s.save(content=content, analysis=_rescore(t, content))
         else:
             s.save()
 

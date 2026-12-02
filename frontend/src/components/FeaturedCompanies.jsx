@@ -67,8 +67,8 @@ const ROLE_CATEGORIES = [
   {
     id: "textile_rmg",
     icon: "🧵",
-    titleEn: "Textile & RMG",
-    titleBn: "টেক্সটাইল ও আরএমজি",
+    titleEn: "Garments Industry (RMG)",
+    titleBn: "গার্মেন্টস ইন্ডাস্ট্রি (আরএমজি)",
     matcher: (j) => {
       const text = `${j.title} ${j.company?.name || ""} ${j.company?.industry || ""} ${(j.major_list || []).join(" ")}`.toLowerCase();
       return /textile|garment|merchandis|qc|fabric|apparel|lab|rmg|spinning|dyeing/.test(text);

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { catOf, clamp01, hexA, toBn } from "../landing/hero/JobStarSky";
+import { clamp01, hexA, toBn } from "../landing/hero/JobStarSky";
 
 /**
  * GALAXY RAIL — the job categories as five small, living galaxies (replaces the big story boxes).
@@ -157,11 +157,14 @@ export default function GalaxyRail({ items, L, counts = {}, introT0, onGo }) {
   const panel = useRef(null);
 
   useEffect(() => {
-    if (!sel || jobs) return;
-    api("/api/jobs/").then((d) => setJobs(d.jobs || [])).catch(() => setJobs([]));
-  }, [sel, jobs]);
+    if (!sel) return;
+    let live = true;
+    setJobs(null);
+    api(`/api/jobs/?cat=${encodeURIComponent(sel)}`).then((d) => live && setJobs(d.jobs || [])).catch(() => live && setJobs([]));
+    return () => { live = false; };
+  }, [sel]);
 
-  const list = useMemo(() => (jobs || []).filter((j) => catOf(j) === sel).slice(0, 9), [jobs, sel]);
+  const list = useMemo(() => (jobs || []).slice(0, 9), [jobs]);
   const cur = items.find((x) => x.id === sel);
 
   const choose = (s) => {
