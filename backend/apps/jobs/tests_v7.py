@@ -91,7 +91,10 @@ class V9Tests(TestCase):
         self.assertEqual(own_site(c.website), "")
         self.assertEqual(logo_url(c), "")
         c2 = Company.objects.create(name="Own Site", website="https://own.com.bd")
-        self.assertEqual(logo_url(c2), "/api/jobs/logo/own-site/")
+        self.assertEqual(own_site(c2.website), "https://own.com.bd")
+        self.assertEqual(logo_url(c2), "")  # nothing downloaded yet → initials
+        c2.logo_blob = b"x"; c2.save()
+        self.assertEqual(logo_url(c2), "/api/jobs/logo/own-site/?v=1")
 
     def test_missing_logo_404_starts_background_fetch(self):
         from rest_framework.test import APIClient
@@ -109,3 +112,25 @@ class V9Tests(TestCase):
         r = APIClient().get("/api/jobs/?cat=govt").json()
         self.assertEqual([j["category"]["id"] for j in r["jobs"]], ["govt"])
         self.assertTrue(Company.objects.filter(name="Nascenia").exists())
+
+
+class DirectoryTests(TestCase):
+    def test_directory_counts_match_filter(self):
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+        from .models import Job
+        cache.clear()
+        c = Company.objects.create(name="Dir Co", industry="Retail")
+        Job.objects.create(company=c, title="Junior Software Engineer", location="Dhaka")
+        Job.objects.create(company=c, title="Delivery Rider", location="Chittagong")
+        Job.objects.create(company=c, title="Data Entry Operator", location="Sylhet")
+        d = APIClient().get("/api/jobs/categories/").json()
+        by = {x["id"]: x["count"] for x in d["categories"]}
+        self.assertEqual((by["it"], by["delivery"], by["data_entry"]), (1, 1, 1))
+        self.assertGreaterEqual(d["stats"]["live_jobs"], 3)
+        divs = {x["name"]: x["count"] for x in d["divisions"]}
+        self.assertEqual((divs["Chattogram"], divs["Sylhet"]), (1, 1))
+        r = APIClient().get("/api/jobs/?cat=it").json()
+        self.assertEqual([j["title"] for j in r["jobs"]], ["Junior Software Engineer"])
+        r = APIClient().get("/api/jobs/?division=Chattogram").json()
+        self.assertEqual([j["title"] for j in r["jobs"]], ["Delivery Rider"])

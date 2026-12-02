@@ -40,24 +40,26 @@ class JobListView(APIView):
             qs = qs.filter(any_word)
         if (m := p.get("major")):
             qs = qs.filter(Q(majors="") | Q(majors__icontains=m))
-        if (cat := CATEGORIES.get(p.get("cat", ""))):
-            major, words = cat
-            hit = Q()
-            for m in major:
-                hit |= Q(majors__icontains=m)
-            for w in words:
-                if w == w.strip():  # padded words like "it " only make sense in categorize()
-                    hit |= Q(title__icontains=w) | Q(company__industry__icontains=w)
-                    if p.get("cat") == "govt":
-                        hit |= Q(company__name__icontains=w)
-            qs = qs.filter(hit)
         if (slug := p.get("company")):
             qs = qs.filter(company__slug=slug)
         if (loc := p.get("location")):
             qs = qs.filter(Q(location__icontains=loc) | Q(remote=True))
+        if (div := p.get("division")):
+            from .categories import DIVISIONS
+            words = dict(DIVISIONS).get(div, ())
+            hit = Q(pk__in=[])
+            for w in words:
+                hit |= Q(location__icontains=w)
+            qs = qs.filter(hit)
         if (t := p.get("type")):
             qs = qs.filter(job_type=t)
-        jobs = list(qs[:200])
+        cat = p.get("cat", "")
+        if cat in CATEGORIES or cat == "other":
+            # same rule as each job's label and the directory counts: the job's best category must be this one
+            from .categories import categorize
+            jobs = [j for j in qs.select_related("company")[:2000] if categorize(j) == cat][:200]
+        else:
+            jobs = list(qs[:200])
         if (ch := p.get("channel")):
             jobs = [j for j in jobs if j.effective_channel() == ch]
         counts = {c: 0 for c in ("partner", "ats", "email", "portal")}
@@ -250,6 +252,7 @@ def company_logo(request, slug):
         from .logos import fetch_in_background
         fetch_in_background(c)  # the next visit gets the real logo
         r = HttpResponse(status=404)
+        r["Cross-Origin-Resource-Policy"] = "cross-origin"
         r["Cache-Control"] = "no-store"
         return r
     r = HttpResponse(bytes(c.logo_blob), content_type=c.logo_mime or "image/png")
@@ -258,3 +261,42 @@ def company_logo(request, slug):
     r["X-Content-Type-Options"] = "nosniff"
     r["Cross-Origin-Resource-Policy"] = "cross-origin"
     return r
+
+
+class CategoryDirectoryView(APIView):
+    """GET /api/jobs/categories/?type=job|internship — every category with its real number of open jobs, job counts per
+    division, and headline numbers (live jobs, companies hiring, new in 24 h). Cached for 5 minutes."""
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        from datetime import timedelta
+        from django.core.cache import cache
+        from django.utils import timezone
+        from .categories import CATEGORY_LIST, DIVISIONS, categorize, division_of
+        kind = request.query_params.get("type", "")
+        key = f"cat-dir:{kind}"
+        data = cache.get(key)
+        if data is None:
+            qs = Job.objects.filter(is_active=True).select_related("company")
+            if kind == "internship":
+                qs = qs.filter(job_type="internship")
+            elif kind == "job":
+                qs = qs.exclude(job_type="internship")
+            counts, divs, companies, new = {}, {}, set(), 0
+            since = timezone.now() - timedelta(hours=24)
+            for j in qs.only("title", "majors", "location", "posted_at", "company__name", "company__industry", "company_id"):
+                c = categorize(j)
+                counts[c] = counts.get(c, 0) + 1
+                d = division_of(j.location)
+                if d:
+                    divs[d] = divs.get(d, 0) + 1
+                companies.add(j.company_id)
+                new += j.posted_at >= since
+            data = {
+                "stats": {"live_jobs": sum(counts.values()), "companies": len(companies), "new_jobs": new},
+                "categories": [{"id": cid, "en": en, "bn": bn, "icon": icon, "count": counts.get(cid, 0)} for cid, en, bn, icon, _, _ in CATEGORY_LIST]
+                + ([{"id": "other", "en": "Other roles", "bn": "অন্যান্য", "icon": "✨", "count": counts["other"]}] if counts.get("other") else []),
+                "divisions": [{"name": n, "count": divs.get(n, 0)} for n, _ in DIVISIONS],
+            }
+            cache.set(key, data, 300)
+        return Response(data)

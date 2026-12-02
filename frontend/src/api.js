@@ -5,35 +5,15 @@ const BASE = import.meta.env.VITE_API_URL || "";
  * scripts after a reload); the refresh token is an HttpOnly cookie the browser sends to /api/auth/ only.
  */
 let ACCESS = null;
-let REFRESH = null;
-try {
-  ACCESS = localStorage.getItem("sh_access");
-  REFRESH = localStorage.getItem("sh_refresh");
-} catch { /* ignore private mode restrictions */ }
+// Clean up tokens older versions kept in localStorage (readable by any injected script).
+try { localStorage.removeItem("sh_access"); localStorage.removeItem("sh_refresh"); } catch { /* private mode */ }
 
 export const tokens = {
   get access() { return ACCESS; },
-  get refresh() { return REFRESH; },
-  set(a, r) {
-    ACCESS = a || null;
-    if (r !== undefined) REFRESH = r || null;
-    try {
-      if (a) localStorage.setItem("sh_access", a);
-      else localStorage.removeItem("sh_access");
-      if (r !== undefined) {
-        if (r) localStorage.setItem("sh_refresh", r);
-        else localStorage.removeItem("sh_refresh");
-      }
-    } catch { /* storage disabled */ }
-  },
-  clear() {
-    ACCESS = null;
-    REFRESH = null;
-    try {
-      localStorage.removeItem("sh_access");
-      localStorage.removeItem("sh_refresh");
-    } catch { /* storage disabled */ }
-  },
+  /** The refresh token is never visible to JavaScript — kept for API compatibility. */
+  get refresh() { return null; },
+  set(a) { ACCESS = a || null; },
+  clear() { ACCESS = null; },
 };
 
 export class ApiError extends Error {
@@ -57,15 +37,10 @@ let refreshing = null;
 /** One refresh at a time — parallel 401s share the same promise. */
 export function refreshAccess() {
   if (!refreshing) {
-    const payload = REFRESH ? JSON.stringify({ refresh: REFRESH }) : undefined;
-    const headers = { "X-Requested-With": "sonarhorin" };
-    if (payload) headers["Content-Type"] = "application/json";
-
     refreshing = fetch(`${BASE}/api/auth/refresh/`, {
       method: "POST",
       credentials: "include",
-      headers,
-      body: payload,
+      headers: { "X-Requested-With": "sonarhorin" },
     })
       .then(async (r) => {
         if (!r.ok || r.status === 204) {
@@ -73,7 +48,7 @@ export function refreshAccess() {
           return false;
         }
         const data = await r.json();
-        tokens.set(data.access, data.refresh);
+        tokens.set(data.access);
         return true;
       })
       .catch(() => false)

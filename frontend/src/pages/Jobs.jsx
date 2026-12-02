@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import CategoryBoxes, { SUB_CATEGORIES } from "../components/CategoryBoxes";
+import CategoryDirectory from "../components/CategoryDirectory";
 import StoryRail from "../components/StoryRail";
 import { MAJORS } from "../config";
 import { useLang, useT } from "../i18n";
@@ -26,7 +27,8 @@ export const CATEGORIES = [
   { id: "technician", major: "", kw: "mechanic technician", en: "Mechanic / Technician", bn: "মেকানিক / টেকনিশিয়ান" },
 ];
 
-const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering", "govt", "bank", "ngo", "telecom", "pharma"]);
+const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering", "govt", "bank", "ngo", "telecom", "pharma",
+  "driver", "chef", "delivery", "gym", "law", "education", "mechanic", "healthcare", "security", "marketing", "accounting", "design", "hr"]);
 
 export const getCH = (L) => ({
   ats: {
@@ -110,9 +112,11 @@ function JobsBoard() {
     channel: "",
     type: initialType,
     kw: "",
-    cat: DEGREE_CATS.has(sp.get("cat")) ? sp.get("cat") : "",
+    cat: sp.get("cat") && sp.get("type") !== "internship" ? sp.get("cat") : "",
     company: sp.get("company") || "",
+    division: sp.get("division") || "",
   });
+  const [dirCat, setDirCat] = useState(null); // category picked in the directory list (any of the server's ids)
 
   const [trackMode, setTrackMode] = useState(initialType === "internship" ? "internship" : "job");
   const [activeJobCat, setActiveJobCat] = useState(initialType === "internship" ? null : sp.get("cat"));
@@ -249,8 +253,14 @@ function JobsBoard() {
   };
 
   const companyName = data?.jobs?.[0]?.company?.name || (f.company ? f.company.replace(/-/g, " ") : "");
-  const catObj = CATEGORIES.find((c) => c.id && c.id === activeJobCat);
-  const elsewhereQ = f.cat === "govt" ? "Govt jobs" : f.company ? companyName : f.q || (catObj ? catObj.en : (f.kw ? f.kw.split(" ")[0] : ""));
+  const catObj = CATEGORIES.find((c) => c.id && c.id === activeJobCat) || (dirCat && dirCat.id === f.cat ? dirCat : null);
+  const elsewhereQ = f.cat === "govt" ? "Govt jobs" : f.company ? companyName : f.q || (catObj ? catObj.en.split(" /")[0] : (f.kw ? f.kw.split(" ")[0] : ""));
+  const pickDirCat = (c) => {
+    setDirCat(c);
+    setActiveJobCat(c ? c.id : null);
+    setActiveSubCat("any");
+    setF((o) => ({ ...o, major: "", q: "", kw: "", company: "", cat: c ? c.id : "" }));
+  };
   const groups = f.company && data?.jobs?.length
     ? Object.values(data.jobs.reduce((acc, j) => {
       const id = j.category?.id || "other";
@@ -339,6 +349,11 @@ function JobsBoard() {
             </div>
           </div>
         </div>
+
+        {!f.company && (
+          <CategoryDirectory L={L} kind={trackMode} active={f.cat} division={f.division}
+            onPick={pickDirCat} onDivision={(v) => setF((o) => ({ ...o, division: v }))} />
+        )}
 
         {/* Search bar immediately below Toolbar */}
         <div className="job-filters" style={{ marginTop: 10 }}>

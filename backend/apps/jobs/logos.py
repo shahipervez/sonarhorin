@@ -7,6 +7,7 @@ Order tried:
   4. Google's favicon service for that domain (it serves the company's own favicon)
 If nothing usable is found the company simply has no logo and the UI shows its name.
 """
+import sys
 import io
 import logging
 import re
@@ -128,13 +129,15 @@ def fetch_real_logo(company, extra_urls=(), fetch=None):
 
 
 def logo_url(company, request=None):
-    """URL of the company's REAL logo, always served by us at /api/jobs/logo/<slug>/: the logo downloaded from the
-    company's own website (stored in the DB). Not downloaded yet → that URL answers 404 (the UI shows initials) and starts
-    the download in the background. Never a drawn copy, never another site's icon (LinkedIn, Facebook…)."""
-    if not company.logo_blob and not own_site(company.website):
-        return ""
-    path = f"/api/jobs/logo/{company.slug}/" + (f"?v={len(company.logo_blob)}" if company.logo_blob else "")
-    return request.build_absolute_uri(path) if request else path
+    """URL of the company's REAL logo — the one downloaded from the company's own website and stored in our DB — as a
+    same-origin path (/api/jobs/logo/<slug>/?v=..), so it works behind the Vercel /api proxy too. Not downloaded yet →
+    "" (the UI shows the company's initials, no broken image) and, when called for a visitor, the download starts in
+    the background. Never a drawn copy, never another site's icon (LinkedIn, Facebook…)."""
+    if company.logo_blob:
+        return f"/api/jobs/logo/{company.slug}/?v={len(company.logo_blob)}"
+    if request is not None and own_site(company.website) and "test" not in sys.argv:
+        fetch_in_background(company)
+    return ""
 
 
 # ---- on-demand download (non-blocking): the first visitor triggers it, failures are remembered for a day ----
