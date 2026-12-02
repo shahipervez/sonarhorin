@@ -27,11 +27,10 @@
 .isx-steps li.on p { display: block; margin-top: 4px; font-size: 13.5px; color: rgba(255, 255, 255, .85); animation: isxIn .35s both; }
 .isx-steps li.on .isx-where { display: inline-block; justify-self: start; margin-top: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--c) 30%, transparent); animation: isxIn .35s .05s both; }
 
-/* ---------- planet line-up (encyclopedia side view) ---------- */
-.isx-space { position: relative; min-height: 440px; border-radius: 28px; overflow: hidden; background: linear-gradient(90deg, #6E6947 0%, #4A4735 28%, #2B2A26 62%, #151518 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 30px 60px -30px rgba(0, 0, 0, .7); }
-.isx-sun { position: absolute; left: -330px; top: 50%; width: 400px; height: 900px; transform: translateY(-50%); border-radius: 50%; background: radial-gradient(ellipse at 70% 50%, #FFF8D2 0%, #FCE9A2 55%, #F6D66E 100%); box-shadow: 0 0 80px 30px rgba(255, 228, 140, .35); animation: isxSun 6s ease-in-out infinite; }
-.isx-row { position: absolute; left: 70px; right: 14px; top: 50%; transform: translateY(-50%); display: flex; justify-content: space-around; align-items: center; }
-.isx-p { --c: #10B981; position: relative; display: grid; grid-template-rows: 96px 150px 96px; justify-items: center; background: none; border: 0; color: #fff; cursor: pointer; padding: 0 4px; }
+/* ---------- planet line-up (no background box, cleanly spaced) ---------- */
+.isx-space { position: relative; min-height: 400px; background: transparent; box-shadow: none; overflow: visible; }
+.isx-row { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 8px; }
+.isx-p { --c: #10B981; position: relative; display: grid; grid-template-rows: 74px 128px 74px; justify-items: center; background: none; border: 0; color: #fff; cursor: pointer; padding: 0 4px; flex: 1; min-width: 0; }
 .isx-orb { grid-row: 2; position: relative; display: grid; place-items: center; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
 .isx-p:hover .isx-orb { transform: scale(1.12); }
 .isx-p:focus-visible { outline: 3px solid #FFD23F; outline-offset: 2px; border-radius: 16px; }
@@ -40,8 +39,8 @@
 .isx-p.down .isx-tag { grid-row: 3; flex-direction: column-reverse; justify-content: flex-end; }
 .isx-lab { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; }
 .isx-lab b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
-.isx-lab small { font-size: 12.5px; color: rgba(255, 255, 255, .7); white-space: nowrap; }
-.isx-line { width: 1.5px; height: 26px; margin: 4px 0; background: rgba(255, 255, 255, .7); }
+.isx-lab small { font-size: 12.5px; color: rgba(255, 255, 255, .75); white-space: nowrap; }
+.isx-line { width: 1.5px; height: 18px; margin: 4px 0; background: rgba(255, 255, 255, .7); }
 .isx-p.here .isx-lab b { color: #FFD23F; }
 .isx-pin { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #14110a; background: #FFD23F; animation: isxIn .3s both; z-index: 3; }
 .isx-p.down .isx-pin { bottom: auto; top: calc(100% + 6px); }
@@ -49,7 +48,7 @@
 .isx-hint { position: absolute; right: 18px; bottom: 12px; font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, .55); }
 
 /* ---------- focus: planet flies forward, spins fast, openings appear ---------- */
-.isx-focus { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 6px 18px; height: 100%; min-height: 440px; padding: 14px 18px 18px; color: #fff; background: radial-gradient(circle at 25% 60%, color-mix(in srgb, var(--c) 28%, transparent), transparent 60%); }
+.isx-focus { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 6px 18px; height: 100%; min-height: 420px; padding: 14px 18px 18px; color: #fff; border-radius: 26px; border: 1px solid rgba(255, 255, 255, .12); background: radial-gradient(circle at 25% 60%, color-mix(in srgb, var(--c) 28%, transparent), rgba(11, 16, 38, .65) 60%); backdrop-filter: blur(8px); }
 .isx-mini { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
 .isx-back { margin-right: auto; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: rgba(255, 255, 255, .12); }
 .isx-back:hover { background: rgba(255, 255, 255, .22); }
@@ -107,8 +106,8 @@
 }
 
 /* encyclopedia-style tilt: rings seen at an angle, not edge-on */
-.isx .pl-corporate .pl-ring-wrap { width: 205%; height: 80%; transform: translate(-50%, -50%) rotate(-16deg) rotateX(66deg); }
-.isx .pl-remote .pl-ring-wrap { width: 175%; height: 70%; transform: translate(-50%, -50%) rotate(-78deg) rotateX(64deg); }
+.isx .pl-corporate .pl-ring-wrap { width: 170%; height: 68%; transform: translate(-50%, -50%) rotate(-16deg) rotateX(66deg); }
+.isx .pl-remote .pl-ring-wrap { width: 165%; height: 66%; transform: translate(-50%, -50%) rotate(-78deg) rotateX(64deg); }
 
 /* planet switching inside the focus view (Galaxy style) */
 .isx-switch { display: flex; gap: 6px; padding: 5px 8px; border-radius: 999px; background: rgba(255, 255, 255, .1); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
@@ -197,8 +196,8 @@
 .isx-ticket button:hover { transform: translateY(-2px) rotate(-2deg); }
 @media (prefers-reduced-motion: reduce) { .isx-orbit-ring, .isx-dial-live i { animation: none; } }
 
-/* v9 — left side: Rafi's internship story (cartoon), planets stay on the right */
-.isx { grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); }
+/* v9 — left side: planets (no box), right side: Rafi's internship story (cartoon) */
+.isx { grid-template-columns: minmax(0, 1fr) minmax(320px, 410px); }
 .is-story{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:28px;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.13)}
 .is-k{margin:0;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#FFD23F}
 .is-book{margin-top:12px;transform:rotate(-1deg);box-shadow:8px 8px 0 #0B1030,0 24px 50px -20px rgba(0,0,0,.6)}

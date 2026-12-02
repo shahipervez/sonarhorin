@@ -248,95 +248,65 @@ function SendBox({ onSend, L, ice }) {
   );
 }
 
-function ChatWindow({ chat, L, onClose }) {
-  const [min, setMin] = useState(false);
+/* ------------------------------------------------------------------ left-side big popup (Live chat + Your chats) */
+function LeftChatPopup({ ov, L, active, setActive, open, setOpen }) {
+  const list = [
+    ...ov.rooms.map((r) => ({ kind: "room", id: r.slug, title: r.name, sub: r.last || r.desc })),
+    ...ov.threads.map((t) => ({ kind: "dm", id: t.id, title: t.full_name, sub: t.last || t.major, unread: t.unread, p: t })),
+  ];
+  const cur = active || list[0] || null;
+  const { msgs, send } = useChat(open ? cur : null);
   const box = useRef(null);
-  const { msgs, send } = useChat(chat);
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length, min]);
-  return (
-    <div className={`li-chat ${min ? "min" : ""}`}>
-      <header onClick={() => setMin((v) => !v)}>
-        {chat.kind === "room" ? <span className="room-ic">#</span> : <Av p={{ full_name: chat.title }} size={30} />}
-        <span className="tx"><b>{chat.title}</b><small><i className="li-dot" /> {L ? "লাইভ" : "Live"}</small></span>
-        <button type="button" onClick={(e) => { e.stopPropagation(); setMin((v) => !v); }} aria-label="Minimise">{min ? "▴" : "▾"}</button>
-        <button type="button" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Close">✕</button>
-      </header>
-      {!min && (
-        <>
-          <Bubbles chat={chat} msgs={msgs} L={L} box={box} />
-          <SendBox onSend={send} L={L} ice={chat.kind === "dm" && msgs.length < 2} />
-        </>
-      )}
-    </div>
-  );
-}
+  useEffect(() => { if (open) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length, cur?.id, open]);
 
-function Dock({ ov, L, chats, setChats }) {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState("chats");
-  const openChat = (c) => { setChats((cs) => [c, ...cs.filter((x) => !(x.kind === c.kind && x.id === c.id))].slice(0, 2)); };
   return (
-    <div className="li-dock">
-      {chats.map((c) => <ChatWindow key={`${c.kind}${c.id}`} chat={c} L={L} onClose={() => setChats((cs) => cs.filter((x) => x !== c))} />)}
-      <div className={`li-inbox ${open ? "open" : ""}`}>
-        <header onClick={() => setOpen((v) => !v)}>
-          <b>💬 {L ? "মেসেজিং" : "Messaging"}</b>
+    <div className={`li-lpop ${open ? "open" : ""}`}>
+      {!open ? (
+        <button type="button" className="li-lpop-bar" onClick={() => setOpen(true)}>
+          <span className="li-lpop-title"><i className="li-dot" /> 💬 {L ? "লাইভ চ্যাট ও মেসেজ" : "Live chat & Messages"}</span>
           {ov.unread > 0 && <em>{ov.unread}</em>}
-          <span>{open ? "▾" : "▴"}</span>
-        </header>
-        {open && (
-          <>
-            <div className="li-inbox-tabs">
-              <button type="button" className={tab === "chats" ? "on" : ""} onClick={() => setTab("chats")}>{L ? "চ্যাট" : "Chats"}</button>
-              <button type="button" className={tab === "rooms" ? "on" : ""} onClick={() => setTab("rooms")}>{L ? "রুম" : "Rooms"}</button>
-            </div>
-            <div className="li-inbox-list">
-              {tab === "chats" && (ov.threads.length ? ov.threads.map((t) => (
-                <button key={t.id} type="button" className="net-row" onClick={() => openChat({ kind: "dm", id: t.id, title: t.full_name })}>
-                  <Av p={t} size={38} /><span className="tx"><b>{t.full_name}</b><small>{t.last || `${t.major || ""}`}</small></span>
-                  {t.unread > 0 && <em className="badge">{t.unread}</em>}
-                </button>
-              )) : <p className="net-empty">{L ? "কানেক্ট করলে এখানে চ্যাট করতে পারবে।" : "Connect with someone to start chatting."}</p>)}
-              {tab === "rooms" && ov.rooms.map((r) => (
-                <button key={r.slug} type="button" className="net-row" onClick={() => openChat({ kind: "room", id: r.slug, title: r.name })}>
-                  <span className="room-ic">#</span><span className="tx"><b className="bn">{r.name}</b><small>{r.last || r.desc}</small></span>
+          <span aria-hidden="true">▴</span>
+        </button>
+      ) : (
+        <div className="li-lpop-win" role="dialog" aria-label={L ? "মেসেজ" : "Messages"}>
+          <header className="li-lpop-head">
+            <span className="li-lpop-title"><i className="li-dot" /> <b>{L ? "লাইভ চ্যাট ও মেসেজ" : "Live chat & Messages"}</b></span>
+            {ov.unread > 0 && <em>{ov.unread}</em>}
+            <button type="button" onClick={() => setOpen(false)} aria-label={L ? "বন্ধ করো" : "Close"}>✕</button>
+          </header>
+          <div className="li-lpop-body">
+            <aside className="li-lpop-list">
+              <small className="li-lpop-sec">{L ? "রুম" : "Rooms"}</small>
+              {ov.rooms.map((r) => (
+                <button key={`room-${r.slug}`} type="button" className={`net-row ${cur?.kind === "room" && cur?.id === r.slug ? "on" : ""}`}
+                  onClick={() => setActive({ kind: "room", id: r.slug, title: r.name })}>
+                  <span className="room-ic">#</span>
+                  <span className="tx"><b className="bn">{r.name}</b><small>{r.last || r.desc}</small></span>
                 </button>
               ))}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ live chat (left column) */
-function LiveChatCard({ ov, L, onOpen }) {
-  const [room, setRoom] = useState(ov.rooms[0]?.slug || "general");
-  const chat = { kind: "room", id: room, title: ov.rooms.find((r) => r.slug === room)?.name || room };
-  const { msgs, send } = useChat(chat);
-  const box = useRef(null);
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length]);
-  return (
-    <div className="li-card li-live">
-      <div className="li-live-h"><b><i className="li-dot" /> {L ? "লাইভ চ্যাট" : "Live chat"}</b>
-        {ov.rooms.length > 1 && (
-          <select value={room} onChange={(e) => setRoom(e.target.value)} aria-label={L ? "রুম" : "Room"}>
-            {ov.rooms.map((r) => <option key={r.slug} value={r.slug}>#{r.name}</option>)}
-          </select>
-        )}
-      </div>
-      <Bubbles chat={chat} msgs={msgs.slice(-30)} L={L} box={box} />
-      <SendBox onSend={send} L={L} />
-      {ov.threads.length > 0 && (
-        <div className="li-live-dms">
-          <small>{L ? "তোমার চ্যাট" : "Your chats"}</small>
-          {ov.threads.slice(0, 5).map((t) => (
-            <button key={t.id} type="button" className="net-row" onClick={() => onOpen({ kind: "dm", id: t.id, title: t.full_name })}>
-              <Av p={t} size={30} /><span className="tx"><b>{t.full_name}</b><small>{t.last || t.major}</small></span>
-              {t.unread > 0 && <em className="badge">{t.unread}</em>}
-            </button>
-          ))}
+              <small className="li-lpop-sec">{L ? "তোমার চ্যাট" : "Your chats"}</small>
+              {ov.threads.length ? ov.threads.map((t) => (
+                <button key={`dm-${t.id}`} type="button" className={`net-row ${cur?.kind === "dm" && cur?.id === t.id ? "on" : ""}`}
+                  onClick={() => setActive({ kind: "dm", id: t.id, title: t.full_name, p: t })}>
+                  <Av p={t} size={32} />
+                  <span className="tx"><b>{t.full_name}</b><small>{t.last || t.major}</small></span>
+                  {t.unread > 0 && <em className="badge">{t.unread}</em>}
+                </button>
+              )) : <p className="net-empty">{L ? "কানেক্ট করলে এখানে চ্যাট দেখাবে।" : "Connect with someone to chat."}</p>}
+            </aside>
+            <section className="li-lpop-chat">
+              {cur ? (
+                <>
+                  <div className="li-lpop-chat-h">
+                    {cur.kind === "room" ? <span className="room-ic">#</span> : <Av p={{ full_name: cur.title }} size={32} />}
+                    <span className="tx"><b className="bn">{cur.title}</b><small><i className="li-dot" /> {L ? "লাইভ" : "Live"}</small></span>
+                  </div>
+                  <Bubbles chat={cur} msgs={msgs} L={L} box={box} />
+                  <SendBox onSend={send} L={L} ice={cur.kind === "dm" && msgs.length < 2} />
+                </>
+              ) : <p className="net-empty center">{L ? "একটা চ্যাট বেছে নাও" : "Pick a conversation"}</p>}
+            </section>
+          </div>
         </div>
       )}
     </div>
@@ -387,8 +357,9 @@ export default function Network() {
   const [ov, setOv] = useState(null);
   const [people, setPeople] = useState([]);
   const [q, setQ] = useState("");
-  const [chats, setChats] = useState([]);
-  const [view, setView] = useState("feed"); // feed | jobs | messages
+  const [popChat, setPopChat] = useState(null);
+  const [popOpen, setPopOpen] = useState(false);
+  const [view, setView] = useState("feed"); // mynetwork | feed | jobs | messages
   const [scope, setScope] = useState("all");
   const [startChat, setStartChat] = useState(null);
 
@@ -405,9 +376,9 @@ export default function Network() {
   const message = (p) => {
     const connected = ov?.threads.some((t) => t.id === p.id);
     if (!connected) { toast(L ? "মেসেজ দিতে আগে কানেক্ট করো" : "Connect first to send a message"); return; }
-    setChats((cs) => [{ kind: "dm", id: p.id, title: p.full_name }, ...cs.filter((x) => !(x.kind === "dm" && x.id === p.id))].slice(0, 2));
+    setPopChat({ kind: "dm", id: p.id, title: p.full_name });
+    setPopOpen(true);
   };
-  const openDock = (c) => setChats((cs) => [c, ...cs.filter((x) => !(x.kind === c.kind && x.id === c.id))].slice(0, 2));
 
   if (!ov) return <div className="page"><div className="wrap"><p className="muted">{L ? "নেটওয়ার্ক লোড হচ্ছে…" : "Loading your network…"}</p></div></div>;
 
@@ -438,25 +409,54 @@ export default function Network() {
               ))}
             </div>
           )}
-          <LiveChatCard ov={ov} L={L} onOpen={openDock} />
           <p className="small muted li-safe">🔒 {L ? "চ্যাটে কখনো NID, কার্ড নম্বর বা OTP দেবে না। চাকরির জন্য টাকা চাইলে সে প্রতারক।" : "Never share your NID, card number or OTP. Anyone asking for money for a job is a scammer."}</p>
         </aside>
 
         <section className="li-feed">
           <nav className="li-bar" aria-label={L ? "নেটওয়ার্ক মেনু" : "Network menu"}>
-            <Link to="/" className="li-tab"><span aria-hidden="true">🏠</span>{L ? "হোম" : "Home"}</Link>
-            {[["feed", "📰", "Feed", "ফিড"], ["jobs", "💼", "Jobs", "জব"], ["messages", "💬", "Messages", "মেসেজ"]].map(([k, ic, en, bn]) => (
+            {[["mynetwork", "👥", "My Network", "আমার নেটওয়ার্ক"], ["feed", "📰", "Feed", "ফিড"], ["jobs", "💼", "Jobs", "জব"], ["messages", "💬", "Messages", "মেসেজ"]].map(([k, ic, en, bn]) => (
               <button key={k} type="button" className={`li-tab ${view === k ? "on" : ""}`} onClick={() => { setView(k); setStartChat(null); }}>
                 <span aria-hidden="true">{ic}</span>{L ? bn : en}{k === "messages" && ov.unread > 0 && <em>{ov.unread}</em>}
               </button>
             ))}
-            {view !== "messages" && (
+            {(view === "feed" || view === "jobs") && (
               <span className="li-scope">
                 <button type="button" className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>{L ? "সবাই" : "Everyone"}</button>
                 <button type="button" className={scope === "network" ? "on" : ""} onClick={() => setScope("network")}>{L ? "আমার নেটওয়ার্ক" : "My network"}</button>
               </span>
             )}
           </nav>
+          {view === "mynetwork" && (
+            <>
+              {ov.incoming.length > 0 && (
+                <div className="li-card li-inv">
+                  <b>{L ? "আমন্ত্রণ" : "Invitations"}</b>
+                  {ov.incoming.map((r) => (
+                    <div key={r.request_id} className="li-person">
+                      <Av p={r} size={40} />
+                      <span className="tx"><b>{r.full_name}</b><small>{[r.major, r.university].filter(Boolean).join(" · ")}</small>{r.note && <q>{r.note}</q>}</span>
+                      <span className="acts"><button className="btn btn-ink sm" onClick={() => respond(r, "accept")}>{L ? "গ্রহণ" : "Accept"}</button><button className="link small" onClick={() => respond(r, "decline")}>{L ? "বাদ" : "Ignore"}</button></span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="li-card">
+                <b>{L ? `তোমার কানেকশন (${ov.connections})` : `Your connections (${ov.connections})`}</b>
+                {ov.threads.length ? (
+                  <div className="li-people">
+                    {ov.threads.map((t) => (
+                      <div key={t.id} className="li-person">
+                        <Av p={t} size={44} />
+                        <span className="tx"><b>{t.full_name}</b><small>{t.last || t.major}</small></span>
+                        <button className="btn btn-out sm" onClick={() => { setPopChat({ kind: "dm", id: t.id, title: t.full_name }); setPopOpen(true); }}>{L ? "মেসেজ" : "Message"}</button>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="net-empty">{L ? "ডানদিক থেকে মানুষের সাথে কানেক্ট করো।" : "Connect with people on the right to build your network."}</p>}
+              </div>
+              <Feed user={user} L={L} onMessage={message} scope="network" />
+            </>
+          )}
           {view === "feed" && <Feed user={user} L={L} onMessage={message} scope={scope} />}
           {view === "jobs" && (
             <>
@@ -497,7 +497,7 @@ export default function Network() {
           </div>
         </aside>
       </div>
-      <Dock ov={ov} L={L} chats={chats} setChats={setChats} />
+      <LeftChatPopup ov={ov} L={L} active={popChat} setActive={setPopChat} open={popOpen} setOpen={setPopOpen} />
     </div>
   );
 }

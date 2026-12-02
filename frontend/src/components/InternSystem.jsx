@@ -8,11 +8,11 @@ import { Planet } from "./InternPlanets";
  * Tap a planet → it flies forward spinning fast, then its live openings appear.
  */
 const SYS = [
-  { id: "unpaid", planet: ["Venus", "শুক্র"], size: 46, label: "up", one: ["The morning star — your first light.", "শুকতারা — তোমার প্রথম আলো।"] },
-  { id: "paid", planet: ["Earth", "পৃথিবী"], size: 50, label: "down", one: ["Home — where you earn a living.", "ঘর — যেখানে রোজগার হয়।"] },
-  { id: "corporate", planet: ["Saturn", "শনি"], size: 112, label: "up", one: ["The ringed giant — big & structured.", "বলয়ওয়ালা দানব — বড় ও গোছানো।"] },
-  { id: "remote", planet: ["Uranus", "ইউরেনাস"], size: 80, label: "down", one: ["Spins its own way — work from anywhere.", "নিজের মতো ঘোরে — যেকোনো জায়গা থেকে কাজ।"] },
-  { id: "versity", planet: ["Neptune", "নেপচুন"], size: 78, label: "up", one: ["The last planet — your final semester.", "শেষ গ্রহ — শেষ সেমিস্টার।"] },
+  { id: "unpaid", planet: ["Venus", "শুক্র"], size: 58, label: "up", one: ["The morning star — your first light.", "শুকতারা — তোমার প্রথম আলো।"] },
+  { id: "paid", planet: ["Earth", "পৃথিবী"], size: 64, label: "down", one: ["Home — where you earn a living.", "ঘর — যেখানে রোজগার হয়।"] },
+  { id: "corporate", planet: ["Saturn", "শনি"], size: 82, label: "up", one: ["The ringed giant — big & structured.", "বলয়ওয়ালা দানব — বড় ও গোছানো।"] },
+  { id: "remote", planet: ["Uranus", "ইউরেনাস"], size: 70, label: "down", one: ["Spins its own way — work from anywhere.", "নিজের মতো ঘোরে — যেকোনো জায়গা থেকে কাজ।"] },
+  { id: "versity", planet: ["Neptune", "নেপচুন"], size: 70, label: "up", one: ["The last planet — your final semester.", "শেষ গ্রহ — শেষ সেমিস্টার।"] },
 ];
 const BY = Object.fromEntries(SYS.map((p) => [p.id, p]));
 
@@ -151,12 +151,9 @@ export default function InternSystem({ cats, sel, counts, onSelect, L, top, onSe
 
   return (
     <div className={`isx ${sel ? "has-sel" : ""}`}>
-      <InternStory L={L} onPlanets={() => document.querySelector(".isx-space")?.scrollIntoView({ behavior: "smooth", block: "center" })} />
-
       <div className="isx-space">
         {!sel || !byCat[sel] ? (
           <>
-            <span className="isx-sun" aria-hidden="true" />
             <div className="isx-row">
               {SYS.map((s) => {
                 const c = byCat[s.id]; if (!c) return null;
@@ -184,6 +181,8 @@ export default function InternSystem({ cats, sel, counts, onSelect, L, top, onSe
             onBack={() => { setFrom(null); onSelect(""); }} onSwitch={(id, r) => pick(id, r)} onSeeAll={onSeeAll} onOpenJob={onOpenJob} />
         )}
       </div>
+
+      <InternStory L={L} onPlanets={() => document.querySelector(".isx-space")?.scrollIntoView({ behavior: "smooth", block: "center" })} />
     </div>
   );
 }
