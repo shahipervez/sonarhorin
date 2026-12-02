@@ -8,6 +8,7 @@ import Motion from "./components/Motion";
 import Nav from "./components/Nav";
 import RequireAuth from "./components/RequireAuth";
 import SonarGuideBot from "./components/SonarGuideBot";
+import { AnnouncementBar } from "./site";
 
 // Core routes eagerly loaded for instant initial render
 import Home from "./pages/Home";
@@ -34,6 +35,8 @@ const Studio = lazy(() => import("./pages/Studio"));
 const Coach = lazy(() => import("./pages/Coach"));
 const Efficiency = lazy(() => import("./pages/Efficiency"));
 const EfficiencyRun = lazy(() => import("./pages/EfficiencyRun"));
+const EmployerPanel = lazy(() => import("./pages/EmployerPanel"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 
 function PageFallback() {
   return (
@@ -79,6 +82,7 @@ export default function App() {
       <TrackSync />
       {!exam && <Motion />}
       {!exam && <Signature />}
+      {!exam && <AnnouncementBar />}
       {!exam && <Nav />}
       <main>
         <Suspense fallback={<PageFallback />}>
@@ -105,6 +109,8 @@ export default function App() {
             <Route path="/coach" element={P(<Coach />)} />
             <Route path="/efficiency" element={<Efficiency />} />
             <Route path="/efficiency/:id" element={P(<EfficiencyRun />)} />
+            <Route path="/employer" element={<RequireAuth role="employer"><EmployerPanel /></RequireAuth>} />
+            <Route path="/admin-panel" element={<RequireAuth role="admin"><AdminPanel /></RequireAuth>} />
             <Route path="*" element={<div className="page"><div className="wrap narrow"><h1 className="h2">Page not found</h1></div></div>} />
           </Routes>
         </Suspense>

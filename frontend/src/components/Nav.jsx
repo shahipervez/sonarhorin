@@ -77,7 +77,7 @@ export default function Nav() {
         </button>
         <button className={`menu-btn ${open ? "open" : ""}`} aria-label="Menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}><span /></button>
         {user ? (
-          <Link to="/me" className="signin"><Icon n="user" />{user.full_name.split(" ")[0]}</Link>
+          <Link to={user.role === "admin" ? "/admin-panel" : user.role === "employer" ? "/employer" : "/me"} className="signin"><Icon n="user" />{user.full_name.split(" ")[0]}</Link>
         ) : (
           <Link to="/login" className="signin">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /></svg>
@@ -86,6 +86,9 @@ export default function Nav() {
         )}
         <div className={`menu ${open ? "open" : ""}`}>
           <Link className="mi" to="/" onClick={() => setTrack("job")}><Icon n="home" />{t("Home", "হোম")}</Link>
+          {user?.role === "admin" && <Link className="mi mi-dash" to="/admin-panel"><Icon n="shield" />{t("Admin dashboard", "অ্যাডমিন ড্যাশবোর্ড")}</Link>}
+          {user?.role === "employer" && <Link className="mi mi-dash" to="/employer"><Icon n="bag" />{t("Employer panel · post jobs", "এমপ্লয়ার প্যানেল")}</Link>}
+          {!user && <Link className="mi" to="/register?as=employer"><Icon n="bag" />{t("For employers · hire freshers", "নিয়োগকর্তাদের জন্য")}</Link>}
           <Link className="mi" to="/jobs"><Icon n="bag" />{t("Fresher jobs · 1-tap apply", "ফ্রেশার জব")}</Link>
           <Link className="mi" to="/internships"><Icon n="prog" />{t("Internships · boarding passes", "ইন্টার্নশিপ")}</Link>
           <Link className="mi" to="/startup"><Icon n="rocket" />{t("Startup · find funders", "স্টার্টআপ · ফান্ডার খোঁজো")}</Link>

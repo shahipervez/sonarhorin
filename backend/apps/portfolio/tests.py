@@ -53,8 +53,10 @@ class DesignForMeTests(APITestCase):
         c = APIClient()
         r = c.post("/api/portfolio/design/", {"text": "dark space theme, purple, futuristic"}, format="json").json()
         self.assertEqual((r["template"], r["accent"]), ("cosmos", "#6B4EFF"))
-        r = c.post("/api/portfolio/design/", {"text": "আমাদের দেশি ঐতিহ্য, নকশি কাঁথার মতো, লাল"}, format="json").json()
-        self.assertEqual((r["template"], r["accent"]), ("nakshi", "#E11D48"))
+        r = c.post("/api/portfolio/design/", {"text": "classic Harvard style academic CV, crimson"}, format="json").json()
+        self.assertEqual((r["template"], r["accent"]), ("harvard", "#A51C30"))
+        r = c.post("/api/portfolio/design/", {"text": "professional profile like a big tech company employee"}, format="json").json()
+        self.assertEqual(r["template"], "corporate")
         r = c.post("/api/portfolio/design/", {"text": "", "profile": {"skills": ["Figma", "UI"]}}, format="json").json()
         self.assertEqual(r["template"], "bento")
 
@@ -63,5 +65,5 @@ class DesignForMeTests(APITestCase):
         from rest_framework.test import APIClient
         u = get_user_model().objects.create_user(email="pf@x.com", password="Passw0rd!x", full_name="Pf User")
         c = APIClient(); c.force_authenticate(u)
-        r = c.put("/api/portfolio/mine/", {"slug": "pf-user", "template": "nakshi", "accent": "#BE123C", "data": {"name": "Pf"}}, format="json")
-        self.assertEqual(r.json()["template"], "nakshi")
+        r = c.put("/api/portfolio/mine/", {"slug": "pf-user", "template": "corporate", "accent": "#0A66C2", "data": {"name": "Pf"}}, format="json")
+        self.assertEqual(r.json()["template"], "corporate")

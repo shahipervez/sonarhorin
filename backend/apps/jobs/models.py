@@ -23,6 +23,8 @@ class Company(models.Model):
     industry = models.CharField(max_length=80, blank=True)
     city = models.CharField(max_length=60, blank=True, default="Dhaka")
     color = models.CharField(max_length=7, default="#FFC23D")
+    about = models.TextField(blank=True, max_length=1500, help_text="Short company description (editable by its verified employers).")
+    verified = models.BooleanField(default=False, help_text="An admin checked this employer account belongs to the company.")
     is_partner = models.BooleanField(default=False, help_text="Receives applications directly inside Sonarhorin (1-click).")
     logo = models.ImageField(upload_to="logos/", blank=True, help_text="Square or wide PNG/SVG-like logo on a transparent background.")
     featured = models.BooleanField(default=False, help_text="Pin to the front of the Featured Companies strip.")
@@ -82,6 +84,11 @@ class Job(models.Model):
     posted_at = models.DateTimeField(default=timezone.now)
     deadline = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    REVIEW = [("approved", "Live"), ("pending", "Waiting for review"), ("rejected", "Rejected")]
+    review = models.CharField(max_length=10, choices=REVIEW, default="approved", help_text="Employer-posted jobs wait for an admin.")
+    review_note = models.CharField(max_length=300, blank=True)
+    posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="posted_jobs")
+    updated_at = models.DateTimeField(auto_now=True, null=True)
 
     class Meta:
         ordering = ["-posted_at"]

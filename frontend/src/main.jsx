@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./auth";
+import { SiteProvider } from "./site";
 import { ConfigProvider } from "./config";
 import "@fontsource/hind-siliguri/500.css";
 import "@fontsource/hind-siliguri/600.css";
@@ -21,7 +22,9 @@ createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <ConfigProvider>
       <AuthProvider>
+        <SiteProvider>
         <App />
+        </SiteProvider>
       </AuthProvider>
     </ConfigProvider>
   </BrowserRouter>,

@@ -10,12 +10,12 @@ SLUG_RX = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 class Portfolio(models.Model):
     """A fresher's personal website, built from their profile/CV and served live at /u/<slug>."""
 
-    TEMPLATES = [("editorial", "Editorial"), ("developer", "Developer"), ("bold", "Bold"), ("bangla", "Bilingual"),
-                 ("cosmos", "Galaxy"), ("bento", "Bento"), ("magazine", "Magazine"), ("neo", "Neo-brutal"), ("story", "Story"),
-                 ("nakshi", "Nakshi Kantha")]
+    TEMPLATES = [("harvard", "Harvard CV"), ("corporate", "Corporate"), ("editorial", "Editorial"), ("developer", "Developer"),
+                 ("bold", "Bold"), ("cosmos", "Galaxy"), ("bento", "Bento"), ("magazine", "Magazine"), ("neo", "Neo-brutal"),
+                 ("story", "Story")]
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="portfolio")
     slug = models.SlugField(max_length=40, unique=True)
-    template = models.CharField(max_length=12, choices=TEMPLATES, default="editorial")
+    template = models.CharField(max_length=12, choices=TEMPLATES, default="harvard")
     accent = models.CharField(max_length=9, default="#6B4EFF")
     data = models.JSONField(default=dict, blank=True)
     show_certificates = models.BooleanField(default=True)

@@ -102,7 +102,7 @@ a.t:hover,.t.p:hover{transform:translateY(-4px);box-shadow:0 20px 40px rgba(0,0,
     projects: (d.projects || []).map((p, i) => card(h, p, `t p${i === 0 ? " big" : ""}`, `<span class="k">Project 0${i + 1}</span>${h.url(p.link) ? `<span class="go">↗</span>` : ""}<h3>${h.esc(p.title)}</h3><p>${h.esc(p.desc)}</p>${tags(h, p)}`)).join(""),
     experience: d.experience?.length && `<div class="t ex" id="experience"><span class="k">Experience</span>${d.experience.map((e) => `<div><b>${h.esc(e.role)}${e.org ? ` · ${h.esc(e.org)}` : ""}</b><small>${h.esc(e.period)}</small><p>${h.esc(e.desc)}</p></div>`).join("")}</div>`,
     education: d.education?.length && `<div class="t ex" id="education"><span class="k">Education</span>${d.education.map((e) => `<div><b>${h.esc(e.degree)}</b><small>${h.esc(e.school)} · ${h.esc(e.year)}${e.detail ? ` · ${h.esc(e.detail)}` : ""}</small></div>`).join("")}</div>`,
-    certificates: v.length && `<div class="t vfw" id="verified"><span class="k">Verified by সোনারহরিণ</span>${h.verifiedHtml(v)}</div>`,
+    certificates: v.length && `<div class="t vfw" id="verified"><span class="k">Verified by Sonarhorin</span>${h.verifiedHtml(v)}</div>`,
     contact: h.contactHtml(d) && `<div class="t ct" id="contact"><span class="k" style="color:#999">Say hello</span>${h.contactHtml(d)}</div>`,
   };
   const links = h.linksHtml(d);
@@ -246,53 +246,10 @@ h1{font:italic 500 clamp(54px,10vw,128px)/.95 'Newsreader';letter-spacing:-.03em
 ${flow.map((k) => S[k]() || "").join("")}</main>${h.footer(o)}` };
 }
 
-// ------------------------------------------------------------------ 6. Nakshi Kantha (Bangladeshi folk)
-export function nakshi(d, v, o, h) {
-  const css = `body{background:#FBF3E4;color:#2B1D14;font:16px/1.75 'Hind Siliguri',Inter,system-ui,sans-serif}
-.stitch{height:14px;background:repeating-linear-gradient(90deg,var(--ac) 0 10px,transparent 10px 18px) center/100% 2px no-repeat,repeating-linear-gradient(90deg,transparent 0 4px,#C2410C 4px 8px,transparent 8px 14px) 0 0/100% 4px no-repeat,repeating-linear-gradient(90deg,transparent 0 4px,#C2410C 4px 8px,transparent 8px 14px) 0 100%/100% 4px no-repeat}
-.w{max-width:960px;margin:0 auto;padding:0 22px}
-.quilt{margin:34px 0;padding:clamp(26px,5vw,54px);border:2px dashed var(--ac);border-radius:4px;outline:6px solid #FBF3E4;box-shadow:0 0 0 8px color-mix(in srgb,var(--ac) 25%,#FBF3E4),0 0 0 10px var(--ac);background:
-radial-gradient(circle at 0 0,color-mix(in srgb,var(--ac) 22%,transparent) 0 26px,transparent 27px),radial-gradient(circle at 100% 0,color-mix(in srgb,var(--ac) 22%,transparent) 0 26px,transparent 27px),
-radial-gradient(circle at 0 100%,color-mix(in srgb,var(--ac) 22%,transparent) 0 26px,transparent 27px),radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--ac) 22%,transparent) 0 26px,transparent 27px),#FFFBF3;text-align:center;position:relative}
-.lotus{width:84px;height:84px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(from 0deg,var(--ac) 0 12.5%,#C2410C 0 25%,var(--ac) 0 37.5%,#C2410C 0 50%,var(--ac) 0 62.5%,#C2410C 0 75%,var(--ac) 0 87.5%,#C2410C 0);animation:rot 30s linear infinite}
-.lotus b{width:58px;height:58px;border-radius:50%;background:#FFFBF3;display:grid;place-items:center;font:700 22px 'Hind Siliguri';color:var(--ac);animation:rot 30s linear infinite reverse}@keyframes rot{to{transform:rotate(360deg)}}
-h1{font:400 clamp(42px,7vw,84px)/1.15 'Galada','Hind Siliguri',cursive;color:var(--ac)}.hl{font-size:clamp(17px,2vw,21px);color:#5a4636;max-width:620px;margin:6px auto 0}
-.chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:16px}.chip{padding:5px 14px;border:1.5px dashed #C2410C;border-radius:99px;font-size:14px}
-.lks{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:14px}.lk{color:var(--ac);font-weight:700;text-decoration:none;border-bottom:2px dotted currentColor}
-section{margin:42px 0}h2{text-align:center;margin-bottom:20px}h2 b{display:block;font:400 36px 'Galada',cursive;color:var(--ac)}h2 small{font:600 12px Inter;letter-spacing:.25em;text-transform:uppercase;color:#9a7b5f}
-h2::after{content:"✿ ❀ ✿";display:block;color:#C2410C;font-size:14px;letter-spacing:.5em;margin-top:4px}
-.ab{font-size:18px;text-align:center;max-width:760px;margin:0 auto}
-.sk{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.sk span{padding:7px 15px;background:#FFFBF3;border:2px dashed var(--ac);border-radius:10px;font-weight:600}
-.pj{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
-.pc{background:#FFFBF3;padding:22px;border:2px dashed #C2410C;border-radius:6px;box-shadow:0 0 0 5px #FFFBF3,0 0 0 7px color-mix(in srgb,var(--ac) 40%,transparent);text-decoration:none;display:flex;flex-direction:column;gap:6px;transition:transform .25s}a.pc:hover{transform:rotate(-1deg) scale(1.02)}
-.pc h3{font-size:19px;color:var(--ac)}.pc p{font-size:15px;color:#5a4636}.tg{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px}.tg span{font-size:12.5px;color:#C2410C;font-weight:600}.tg span::before{content:"✦ "}
-.tl{max-width:720px;margin:0 auto}.tl div{display:grid;grid-template-columns:130px 1fr;gap:14px;padding:12px 0;border-top:2px dotted #e2c9a6}.tl div:first-child{border:0}.tl small{color:#9a7b5f;font-weight:600}.tl b{display:block;font-size:18px}.tl p{color:#5a4636}
-.vf{display:flex;gap:12px;align-items:center;max-width:720px;margin:0 auto 10px;padding:12px 16px;background:#FFFBF3;border:2px dashed var(--ac);border-radius:8px;text-decoration:none}.vf b{display:block}.vf small{color:#9a7b5f}.vf em{margin-left:auto;font-style:normal;font-weight:700;color:var(--ac)}
-.seal{width:36px;height:36px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
-.ct{text-align:center}.ct a{display:block;font:600 clamp(20px,3.6vw,34px) Inter;color:var(--ac);text-decoration:none;overflow-wrap:anywhere;margin:4px 0}
-.ft{padding:20px 22px 50px;text-align:center;font-size:13px;color:#9a7b5f}.ft a{color:var(--ac)}
-@media(max-width:640px){.tl div{grid-template-columns:1fr;gap:2px}}`;
-  const H = (k) => `<h2><b>${h.BN[k][0]}</b><small>${h.BN[k][1]}</small></h2>`;
-  const S = {
-    about: d.about && `<section id="about">${H("about")}<p class="ab">${h.esc(d.about)}</p></section>`,
-    skills: d.skills?.length && `<section id="skills">${H("skills")}<div class="sk">${d.skills.map((s) => `<span>${h.esc(s)}</span>`).join("")}</div></section>`,
-    projects: d.projects?.length && `<section id="projects">${H("projects")}<div class="pj">${d.projects.map((p) => card(h, p, "pc", `<h3>${h.esc(p.title)}${h.url(p.link) ? " ↗" : ""}</h3><p>${h.esc(p.desc)}</p>${tags(h, p)}`)).join("")}</div></section>`,
-    experience: d.experience?.length && `<section id="experience">${H("experience")}<div class="tl">${d.experience.map((e) => `<div><small>${h.esc(e.period)}</small><span><b>${h.esc(e.role)}${e.org ? ` · ${h.esc(e.org)}` : ""}</b><p>${h.esc(e.desc)}</p></span></div>`).join("")}</div></section>`,
-    education: d.education?.length && `<section id="education">${H("education")}<div class="tl">${d.education.map((e) => `<div><small>${h.esc(e.year)}</small><span><b>${h.esc(e.degree)}</b><p>${h.esc(e.school)}${e.detail ? ` · ${h.esc(e.detail)}` : ""}</p></span></div>`).join("")}</div></section>`,
-    certificates: v.length && `<section id="verified">${H("certificates")}${h.verifiedHtml(v)}</section>`,
-    contact: h.contactHtml(d) && `<section id="contact">${H("contact")}<div class="ct">${h.contactHtml(d)}</div></section>`,
-  };
-  return { fonts: "family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;600", css, body: `<div class="stitch"></div><main class="w"><header class="quilt">
-<div class="lotus"><b>${h.initials(d.name)}</b></div><h1>${h.esc(d.name)}</h1>${d.headline ? `<p class="hl">${h.esc(d.headline)}</p>` : ""}
-<div class="chips">${d.location ? `<span class="chip">📍 ${h.esc(d.location)}</span>` : ""}${d.open_to ? `<span class="chip">● ${h.esc(d.open_to)}</span>` : ""}</div><div class="lks">${h.linksHtml(d)}</div></header>
-${h.order(d).map((k) => S[k] || "").join("")}</main><div class="stitch"></div>${h.footer(o)}` };
-}
-
 export const CREATIVE = [
-  { id: "cosmos", name: "Galaxy", bn: "গ্যালাক্সি", d: "Starfield, your skills orbit your initials.", sw: ["#05040B", "#E9E6F5"], tags: "dark space galaxy cosmos star night tech ai futuristic glow neon মহাকাশ তারা গ্যালাক্সি অন্ধকার" },
-  { id: "bento", name: "Bento", bn: "বেন্টো", d: "Apple-style tiles — clean and modern.", sw: ["#F2F1EE", "#111111"], tags: "minimal clean modern apple bento grid tiles simple product designer সাদা পরিষ্কার মিনিমাল" },
-  { id: "magazine", name: "Magazine", bn: "ম্যাগাজিন", d: "Your own newspaper front page.", sw: ["#F4EFE4", "#1A1814"], tags: "newspaper magazine editorial writer journalist classic vintage paper story পত্রিকা ম্যাগাজিন লেখক" },
-  { id: "neo", name: "Neo-brutal", bn: "নিও-ব্রুটাল", d: "Thick borders, stickers, loud colours.", sw: ["#FFFBEA", "#000000"], tags: "bold fun playful loud brutal neobrutal colorful sticker creative quirky young রঙিন মজার" },
-  { id: "story", name: "Story", bn: "গল্প", d: "Your journey in chapters, as you scroll.", sw: ["#0E0E10", "#F3EFE8"], tags: "story journey chapters narrative scroll book elegant dark serif গল্প যাত্রা জার্নি" },
-  { id: "nakshi", name: "Nakshi Kantha", bn: "নকশিকাঁথা", d: "Stitched borders and alpana — proudly Bangladeshi.", sw: ["#FBF3E4", "#C2410C"], tags: "bangla bangladesh traditional folk nakshi kantha culture local heritage desi বাংলা দেশি ঐতিহ্য নকশি কাঁথা আলপনা" },
+  { id: "cosmos", name: "Galaxy", d: "Starfield, your skills orbit your initials.", sw: ["#05040B", "#E9E6F5"], group: "Creative" },
+  { id: "bento", name: "Bento", d: "Apple-style tiles — clean and modern.", sw: ["#F2F1EE", "#111111"], group: "Creative" },
+  { id: "magazine", name: "Magazine", d: "Your own newspaper front page.", sw: ["#F4EFE4", "#1A1814"], group: "Creative" },
+  { id: "neo", name: "Neo-brutal", d: "Thick borders, stickers, loud colours.", sw: ["#FFFBEA", "#000000"], group: "Creative" },
+  { id: "story", name: "Story", d: "Your journey in chapters, as you scroll.", sw: ["#0E0E10", "#F3EFE8"], group: "Creative" },
 ];

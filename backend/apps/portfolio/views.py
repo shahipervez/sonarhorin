@@ -37,7 +37,7 @@ class MinePortfolio(APIView):
         data = services.clean_data(d.get("data"))
         if len(json.dumps(data)) > services.MAX_JSON:
             return Response({"detail": "Too much content — trim a few projects."}, status=400)
-        tpl = d.get("template") if d.get("template") in dict(Portfolio.TEMPLATES) else "editorial"
+        tpl = d.get("template") if d.get("template") in dict(Portfolio.TEMPLATES) else "harvard"
         accent = d.get("accent") if isinstance(d.get("accent"), str) and len(d.get("accent")) in (4, 7) and d["accent"].startswith("#") else "#6B4EFF"
         p, _ = Portfolio.objects.update_or_create(user=request.user, defaults={
             "slug": slug, "template": tpl, "accent": accent, "data": data,

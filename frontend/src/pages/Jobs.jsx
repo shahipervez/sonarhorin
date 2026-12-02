@@ -316,6 +316,7 @@ function JobsBoard() {
         {/* Compact Action Bar right after Category: Live Scraper Sync & Auto-Apply */}
         <div className="jobs-bottom-bar">
           <div className="jbb-left">
+            {user?.role === "admin" && (
             <button
               type="button"
               className={`jbb-btn scraper-btn ${scraping ? "busy" : ""}`}
@@ -330,6 +331,7 @@ function JobsBoard() {
                   : (L ? "লাইভ জব স্ক্র্যাপার সিঙ্ক" : "Sync Live BD Jobs")}
               </span>
             </button>
+            )}
 
             <button
               type="button"

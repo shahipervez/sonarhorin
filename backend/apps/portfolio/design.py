@@ -8,13 +8,13 @@ TEMPLATES = {
     "editorial": "big serif type, calm, premium, elegant, minimal writer/researcher",
     "developer": "dark terminal, code, programmer, hacker, github",
     "bold": "bright colour block hero, playful cards, marquee",
-    "bangla": "bilingual Bangla + English, warm, local",
+    "harvard": "classic Harvard-style academic CV as a website: serif, crimson rule lines, print-ready, very professional",
+    "corporate": "company staff profile like big-tech employee pages: cover banner, photo card, experience timeline",
     "cosmos": "dark starfield, skills orbit the initials, glowing — space, galaxy, AI, futuristic",
     "bento": "Apple-style bento tiles, clean modern light, product/designer",
     "magazine": "newspaper front page, vintage paper, writer, journalist, research",
     "neo": "neo-brutalism: thick borders, stickers, loud colours, fun, creative",
     "story": "dark, chapters of your journey revealed as you scroll, cinematic serif",
-    "nakshi": "Nakshi Kantha stitched borders and alpana — traditional Bangladeshi culture",
 }
 WORDS = {
     "cosmos": r"space|galax|cosmo|star|planet|universe|futur|neon|glow|ai\b|machine learning|মহাকাশ|তারা|গ্যালাক্সি|গ্রহ|mohakash|tara",
@@ -22,25 +22,25 @@ WORDS = {
     "magazine": r"news|magazine|paper|journal|editor|vintage|retro|classic|পত্রিকা|ম্যাগাজিন|potrika",
     "neo": r"brutal|fun|playful|loud|sticker|quirky|colorful|colourful|cartoon|মজা|রঙিন|moja|rongin",
     "story": r"story|journey|chapter|cinema|movie|narrat|book|scroll|গল্প|যাত্রা|golpo|jatra",
-    "nakshi": r"nakshi|kantha|folk|tradition|heritage|culture|desh|deshi|bangladesh|alpana|নকশি|কাঁথা|ঐতিহ্য|দেশি|আলপনা|সংস্কৃতি",
+    "harvard": r"harvard|academic|university|\bcv\b|resume|classic|formal|research|scholar|print|ivy|professional cv",
     "developer": r"terminal|code|coder|program|hacker|developer|github|dev\b|কোড|প্রোগ্রাম",
     "editorial": r"elegant|premium|serif|calm|luxury|minimalist|research|academic|গবেষ",
     "bold": r"bold|vibrant|bright|energetic|pop",
-    "bangla": r"bilingual|bangla|বাংলা|দ্বিভাষ",
+    "corporate": r"corporate|company|employee|staff|office|business|linkedin|big tech|google|microsoft|professional|recruiter",
 }
 COLORS = {
     "#6B4EFF": r"purple|violet|বেগুনি|begun", "#3DA5FF": r"\bblue|sky|নীল|nil\b|akashi|আকাশি", "#16A34A": r"green|সবুজ|sobuj|nature|eco",
-    "#E11D48": r"\bred\b|লাল|lal\b|crimson", "#FF4F9A": r"pink|গোলাপি|golapi", "#FF6B4A": r"orange|কমলা|komola|coral",
+    "#E11D48": r"\bred\b|লাল|lal\b", "#FF4F9A": r"pink|গোলাপি|golapi", "#FF6B4A": r"orange|কমলা|komola|coral",
     "#E8A317": r"gold|golden|yellow|হলুদ|সোনালি|holud|shonali", "#0D9488": r"teal|cyan|aqua|ফিরোজা", "#12101C": r"black|কালো|kalo|monochrome",
-    "#C2410C": r"maroon|terracotta|brown|মাটি|খয়েরি|khoyeri", "#4B2FD6": r"indigo|navy|deep blue",
+    "#A51C30": r"crimson|maroon|harvard|burgundy", "#C2410C": r"terracotta|brown|মাটি|খয়েরি|khoyeri", "#4B2FD6": r"indigo|navy|deep blue",
 }
-NAMES = {"editorial": "Editorial", "developer": "Developer", "bold": "Bold", "bangla": "Bilingual", "cosmos": "Galaxy", "bento": "Bento",
-         "magazine": "Magazine", "neo": "Neo-brutal", "story": "Story", "nakshi": "Nakshi Kantha"}
-DEFAULT_ACCENT = {"cosmos": "#8B5CF6", "bento": "#2563EB", "magazine": "#B91C1C", "neo": "#FF5A36", "story": "#E8A317", "nakshi": "#BE123C",
-                  "developer": "#A78BFA", "editorial": "#4B2FD6", "bold": "#FF5A36", "bangla": "#4B2FD6"}
+NAMES = {"harvard": "Harvard CV", "corporate": "Corporate", "editorial": "Editorial", "developer": "Developer", "bold": "Bold",
+         "cosmos": "Galaxy", "bento": "Bento", "magazine": "Magazine", "neo": "Neo-brutal", "story": "Story"}
+DEFAULT_ACCENT = {"cosmos": "#8B5CF6", "bento": "#2563EB", "magazine": "#B91C1C", "neo": "#FF5A36", "story": "#E8A317", "harvard": "#A51C30",
+                  "corporate": "#0A66C2", "developer": "#A78BFA", "editorial": "#4B2FD6", "bold": "#FF5A36"}
 SYSTEM = f"""You pick a portfolio website design for a fresh graduate in Bangladesh from their description (English, Bangla or Banglish).
 Templates: {"; ".join(f"{k} = {v}" for k, v in TEMPLATES.items())}.
-Return JSON: {{"template": one of the ids, "accent": "#RRGGBB" (readable on that template), "why": "one short friendly sentence in the user's language"}}"""
+Return JSON: {{"template": one of the ids, "accent": "#RRGGBB" (readable on that template), "why": "one short friendly sentence in English"}}"""
 
 
 def _rules(text, profile=None):
@@ -50,7 +50,7 @@ def _rules(text, profile=None):
     if not tpl:  # nothing recognisable → infer from who they are
         blob = " ".join(str(x) for x in (profile or {}).get("skills", [])).lower() + " " + str((profile or {}).get("headline", "")).lower()
         tpl = "cosmos" if re.search(r"machine learning|deep learning|\bai\b|nlp|data", blob) else "developer" if re.search(r"react|django|python|javascript|developer", blob) \
-            else "bento" if re.search(r"figma|ui|ux|design", blob) else "editorial"
+            else "bento" if re.search(r"figma|ui|ux|design", blob) else "corporate"
     accent = next((c for c, rx in COLORS.items() if re.search(rx, low)), DEFAULT_ACCENT[tpl])
     name = NAMES[tpl]
     return {"template": tpl, "accent": accent, "why": f"✨ {name} — it matches what you described" + (" and your colour." if accent != DEFAULT_ACCENT[tpl] else "."), "ai": False}

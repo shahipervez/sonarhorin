@@ -215,9 +215,9 @@ class EmployerApplicantsView(APIView):
 
 
 class ScraperTriggerView(APIView):
-    """POST /api/jobs/scraper/run/ or /api/jobs/scrape/ — Trigger live web scrape."""
+    """POST /api/jobs/scraper/run/ or /api/jobs/scrape/ — start an import by hand. Admins only (it hits other sites)."""
 
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAdminUser]
 
     def post(self, request):
         queries = request.data.get("queries")
