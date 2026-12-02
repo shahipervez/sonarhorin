@@ -5,16 +5,16 @@ import "../styles/category-directory.css";
 /** Bdjobs-style "discover jobs by category": every category with its real open-job count from our own database,
  *  jobs per division and live headline numbers. Nothing here is copied from other portals — counts come from
  *  /api/jobs/categories/, which counts the jobs we imported from company career pages and permitted feeds. */
-export default function CategoryDirectory({ L, kind = "job", active, division, onPick, onDivision }) {
+export default function CategoryDirectory({ L, kind = "job", active, division, exp = "", onPick, onDivision, onExp }) {
   const [d, setD] = useState(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     let live = true;
-    const get = () => api(`/api/jobs/categories/?type=${kind}`).then((x) => live && setD(x)).catch(() => live && setD({ error: true }));
+    const get = () => api(`/api/jobs/categories/?type=${kind}${exp ? `&exp=${exp}` : ""}`).then((x) => live && setD(x)).catch(() => live && setD({ error: true }));
     get();
     const id = setInterval(get, 5 * 60 * 1000);
     return () => { live = false; clearInterval(id); };
-  }, [kind]);
+  }, [kind, exp]);
   if (!d || d.error) return null;
   const cats = [...d.categories].sort((a, b) => b.count - a.count || a.en.localeCompare(b.en));
   const shown = open ? cats : cats.slice(0, 12);
@@ -26,6 +26,10 @@ export default function CategoryDirectory({ L, kind = "job", active, division, o
         <span><b>{n(d.stats.live_jobs)}</b> {L ? "লাইভ জব" : "Live jobs"}</span>
         <span><b>{n(d.stats.companies)}</b> {L ? "কোম্পানি নিয়োগ দিচ্ছে" : "Companies hiring"}</span>
         <span><b>{n(d.stats.new_jobs)}</b> {L ? "নতুন (২৪ ঘণ্টা)" : "New in 24 h"}</span>
+        <span className="cd-exp" role="group" aria-label={L ? "অভিজ্ঞতা" : "Experience"}>
+          <button type="button" className={!exp ? "on" : ""} onClick={() => onExp("")}>{L ? "সব জব" : "All jobs"}</button>
+          <button type="button" className={exp === "fresher" ? "on" : ""} onClick={() => onExp("fresher")}>🎓 {L ? "শুধু ফ্রেশার (০–১ বছর)" : "Fresher only (0–1 yr)"}</button>
+        </span>
       </div>
 
       <div className="cd-divs" role="group" aria-label={L ? "বিভাগ" : "Division"}>
@@ -56,8 +60,8 @@ export default function CategoryDirectory({ L, kind = "job", active, division, o
         </button>
       )}
       <p className="cd-note">
-        {L ? "সংখ্যাগুলো আমাদের কাছে থাকা আসল, খোলা চাকরি — কোম্পানির নিজস্ব ক্যারিয়ার পেজ থেকে নেওয়া। ০ মানে এখন এই ক্যাটাগরিতে কিছু নেই; নিচের লিংকে Bdjobs/LinkedIn-এ দেখো।"
-          : "Counts are real open jobs we hold, taken from companies' own career pages. 0 means none right now — use the Bdjobs/LinkedIn links below."}
+        {L ? "সংখ্যাগুলো আমাদের কাছে থাকা আসল, খোলা চাকরি — কোম্পানির নিজস্ব ক্যারিয়ার পেজ ও NextJobz-এর পাবলিক জব লিস্ট থেকে। ০ মানে এখন এই ক্যাটাগরিতে কিছু নেই; নিচের লিংকে Bdjobs/LinkedIn-এ দেখো।"
+          : "Counts are real open jobs we hold — from companies' own career pages and NextJobz's public job list. 0 means none right now — use the Bdjobs/LinkedIn links below."}
       </p>
     </section>
   );

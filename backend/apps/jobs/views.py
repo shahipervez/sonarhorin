@@ -19,8 +19,17 @@ def _my_apps(user):
 from .categories import CATEGORIES  # noqa: E402
 
 
+def open_jobs(exp=""):
+    """Open jobs (deadline not passed). exp=fresher → only postings that say 0–1 year experience is enough."""
+    qs = (Job.objects.filter(is_active=True).filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate()))
+          .select_related("company"))
+    if exp == "fresher":
+        qs = qs.filter(experience_stated=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
+    return qs
+
+
 class JobListView(APIView):
-    """GET ?q=&kw=&major=&cat=&company=&channel=&location=&type= — open fresher-friendly jobs.
+    """GET ?q=&kw=&major=&cat=&company=&channel=&location=&division=&type=&exp=fresher — open jobs.
     kw = space-separated, any word matches. cat = a category id (CATEGORIES): its major OR any of its keywords.
     company = company slug."""
 
@@ -28,8 +37,7 @@ class JobListView(APIView):
 
     def get(self, request):
         p = request.query_params
-        qs = (Job.objects.filter(is_active=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
-              .filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate())).select_related("company"))
+        qs = open_jobs(p.get("exp", ""))
         if (q := p.get("q", "").strip()):
             qs = qs.filter(Q(title__icontains=q) | Q(company__name__icontains=q) | Q(description__icontains=q))
         if (kw := p.get("kw", "").split()):
@@ -53,20 +61,32 @@ class JobListView(APIView):
             qs = qs.filter(hit)
         if (t := p.get("type")):
             qs = qs.filter(job_type=t)
+        size = 60
+        try:
+            page = max(1, int(p.get("page", 1)))
+        except ValueError:
+            page = 1
+        lo = (page - 1) * size
         cat = p.get("cat", "")
         if cat in CATEGORIES or cat == "other":
             # same rule as each job's label and the directory counts: the job's best category must be this one
             from .categories import categorize
-            jobs = [j for j in qs.select_related("company")[:2000] if categorize(j) == cat][:200]
+            light = qs.select_related("company").only("id", "title", "majors", "company__name", "company__industry")
+            all_ids = [j.id for j in light.iterator(chunk_size=2000) if categorize(j) == cat]
+            total, ids = len(all_ids), all_ids[lo:lo + size]
+            order = {pk: i for i, pk in enumerate(ids)}
+            jobs = sorted(qs.filter(id__in=ids), key=lambda j: order[j.id])
         else:
-            jobs = list(qs[:200])
+            total = qs.count()
+            jobs = list(qs[lo:lo + size])
         if (ch := p.get("channel")):
             jobs = [j for j in jobs if j.effective_channel() == ch]
         counts = {c: 0 for c in ("partner", "ats", "email", "portal")}
         for j in jobs:
             counts[j.effective_channel()] += 1
         data = JobSerializer(jobs, many=True, context={"my_apps": _my_apps(request.user), "request": request}).data
-        return Response({"count": len(jobs), "by_channel": counts, "jobs": data})
+        return Response({"count": len(jobs), "total": total, "page": page, "has_more": lo + size < total,
+                         "by_channel": counts, "jobs": data})
 
 
 class JobDetailView(APIView):
@@ -274,10 +294,11 @@ class CategoryDirectoryView(APIView):
         from django.utils import timezone
         from .categories import CATEGORY_LIST, DIVISIONS, categorize, division_of
         kind = request.query_params.get("type", "")
-        key = f"cat-dir:{kind}"
+        exp = request.query_params.get("exp", "")
+        key = f"cat-dir:{kind}:{exp}"
         data = cache.get(key)
         if data is None:
-            qs = Job.objects.filter(is_active=True).select_related("company")
+            qs = open_jobs(exp)
             if kind == "internship":
                 qs = qs.filter(job_type="internship")
             elif kind == "job":

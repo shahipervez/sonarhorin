@@ -48,7 +48,7 @@ def _worker_loop():
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
             _company_upkeep()
-            boards = import_all() + _feeds()
+            boards = import_all() + _feeds() + _nextjobz()
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
             _maybe_linkedin(stats)
@@ -83,6 +83,16 @@ def _feeds():
         return import_all_feeds()
     except Exception as e:
         log.error("feed import failed: %s", e)
+        return []
+
+
+def _nextjobz():
+    """NextJobz public job sitemap (robots.txt respected) — up to NEXTJOBZ_PAGES_PER_RUN new job pages per cycle."""
+    try:
+        from apps.jobs.nextjobz import import_nextjobz
+        return [import_nextjobz(max_pages=int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "400")))]
+    except Exception as e:
+        log.error("NextJobz import failed: %s", e)
         return []
 
 

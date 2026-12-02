@@ -115,6 +115,7 @@ function JobsBoard() {
     cat: sp.get("cat") && sp.get("type") !== "internship" ? sp.get("cat") : "",
     company: sp.get("company") || "",
     division: sp.get("division") || "",
+    exp: sp.get("exp") || "",
   });
   const [dirCat, setDirCat] = useState(null); // category picked in the directory list (any of the server's ids)
 
@@ -145,6 +146,7 @@ function JobsBoard() {
   const [bulk, setBulk] = useState(false);
   const [scraping, setScraping] = useState(false);
 
+  const [more, setMore] = useState(false);
   const load = useCallback(() => {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
     api(`/api/jobs/${qs ? `?${qs}` : ""}`)
@@ -184,6 +186,16 @@ function JobsBoard() {
     const id = setTimeout(load, 200);
     return () => clearTimeout(id);
   }, [load]);
+
+  const loadMore = () => {
+    if (!data?.has_more || more) return;
+    setMore(true);
+    const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), page: String((data.page || 1) + 1) }).toString();
+    api(`/api/jobs/?${qs}`)
+      .then((d) => setData((o) => ({ ...d, jobs: [...(o?.jobs || []), ...d.jobs.filter((j) => !o?.jobs?.some((x) => x.id === j.id))] })))
+      .catch(() => toast(L ? "আরও জব আনা যায়নি" : "Couldn't load more jobs"))
+      .finally(() => setMore(false));
+  };
 
   const onApplied = () => {
     load();
@@ -351,8 +363,9 @@ function JobsBoard() {
         </div>
 
         {!f.company && (
-          <CategoryDirectory L={L} kind={trackMode} active={f.cat} division={f.division}
-            onPick={pickDirCat} onDivision={(v) => setF((o) => ({ ...o, division: v }))} />
+          <CategoryDirectory L={L} kind={trackMode} active={f.cat} division={f.division} exp={f.exp}
+            onPick={pickDirCat} onDivision={(v) => setF((o) => ({ ...o, division: v }))}
+            onExp={(v) => setF((o) => ({ ...o, exp: v }))} />
         )}
 
         {/* Search bar immediately below Toolbar */}
@@ -495,8 +508,8 @@ function JobsBoard() {
         <p className="muted small">
           {data
             ? L
-              ? `${data.count}টি সার্কুলার পাওয়া গেছে`
-              : `${data.count} fresher ${trackMode === "internship" ? "internship" : "job"}${data.count === 1 ? "" : "s"}`
+              ? `${(data.total ?? data.count).toLocaleString("bn-BD")}টি সার্কুলার${data.total > data.jobs.length ? ` · ${data.jobs.length.toLocaleString("bn-BD")}টি দেখানো হচ্ছে` : ""}`
+              : `${(data.total ?? data.count).toLocaleString()} ${f.exp === "fresher" ? "fresher " : ""}${trackMode === "internship" ? "internship" : "job"}${(data.total ?? data.count) === 1 ? "" : "s"}${data.total > data.jobs.length ? ` · showing ${data.jobs.length}` : ""}`
             : L
             ? "লোড হচ্ছে…"
             : "Loading…"}
@@ -529,6 +542,13 @@ function JobsBoard() {
             {data?.jobs.map((j) => (
               <JobCard key={j.id} j={j} L={L} CH={CH} onOpen={() => (user ? setOpen(j) : nav(`/login?next=/jobs`))} />
             ))}
+          </div>
+        )}
+        {data?.has_more && (
+          <div className="jb-more">
+            <button type="button" className="btn btn-out" onClick={loadMore} disabled={more}>
+              {more ? (L ? "আনছি…" : "Loading…") : (L ? `আরও জব দেখাও (${(data.total - data.jobs.length).toLocaleString("bn-BD")} বাকি)` : `Show more jobs (${(data.total - data.jobs.length).toLocaleString()} more)`)}
+            </button>
           </div>
         )}
         {data && data.jobs.length === 0 && (
@@ -723,6 +743,7 @@ function JobCard({ j, onOpen, L, CH }) {
           <p>
             {j.company.name}
             {j.company.is_partner && <span className="partner">✓ Partner</span>}
+            {j.source_site && <span className="jc-via"> · via {j.source_site}</span>}
           </p>
         </div>
       </header>
@@ -737,9 +758,11 @@ function JobCard({ j, onOpen, L, CH }) {
         )}
       </div>
       <div className="tags">
-        <span className="tag g">{!j.experience_max_years
-          ? (L ? "অভিজ্ঞতা লাগবে না" : "No experience needed")
-          : (L ? `সর্বোচ্চ ${j.experience_max_years} বছর অভিজ্ঞতা` : `Up to ${j.experience_max_years} yr exp`)}</span>
+        {j.experience_stated === false
+          ? <span className="tag">{L ? "অভিজ্ঞতা: পোস্টিং দেখো" : "Experience: see posting"}</span>
+          : <span className="tag g">{!j.experience_max_years
+            ? (L ? "অভিজ্ঞতা লাগবে না" : "No experience needed")
+            : (L ? `কমপক্ষে ${j.experience_max_years} বছর অভিজ্ঞতা` : `${j.experience_max_years}+ yr experience`)}</span>}
         {j.major_list.slice(0, 3).map((m) => (
           <span key={m} className="tag">
             {m}
@@ -771,7 +794,7 @@ function JobCard({ j, onOpen, L, CH }) {
               {L ? "প্রস্তুতি" : "Prepare"}
             </button>
             <a className="btn btn-ink sm" href={j.apply_url} target="_blank" rel="noopener noreferrer">
-              {L ? "কোম্পানির সাইটে আবেদন" : "Apply on company site"} ↗
+              {j.source_site ? (L ? `${j.source_site}-এ আবেদন` : `Apply on ${j.source_site}`) : (L ? "কোম্পানির সাইটে আবেদন" : "Apply on company site")} ↗
             </a>
           </span>
         ) : (

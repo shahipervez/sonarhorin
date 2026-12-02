@@ -174,3 +174,67 @@ class NoDemoTests(TestCase):
         self.assertFalse(Company.objects.filter(name__endswith="(demo)").exists())
         self.assertGreaterEqual(Company.objects.filter(auto_import=True).count(), 100)
         self.assertTrue(Company.objects.filter(name="Unilever Bangladesh", ats="careerpage", bd_only=True).exists())
+
+
+class NextJobzTests(TestCase):
+    SITEMAP = """<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url><loc>https://nextjobz.com.bd/jobs/territory-sales-manager-dhaka-IJOB202680815</loc><lastmod>2026-11-30T07:32:34.457Z</lastmod></url>
+    <url><loc>https://nextjobz.com.bd/jobs/junior-accounts-officer-chattogram-IJOB202680900</loc><lastmod>2026-11-30T07:32:34.457Z</lastmod></url>
+    <url><loc>https://nextjobz.com.bd/about</loc></url></urlset>"""
+    PAGE1 = """<html><head><title>Territory Sales Manager at Akij Food &amp; Beverage ltd – Dhaka | NextJobz</title></head>
+    <body><h1>Territory Sales Manager</h1><p>Experience: 3 to 5 years in FMCG sales.</p><p>Application Deadline: 6 Dec, 2099</p></body></html>"""
+    PAGE2 = """<html><head><script type="application/ld+json">{"@type":"JobPosting","title":"Junior Accounts Officer",
+    "hiringOrganization":{"name":"Abul Khair Group"},"jobLocation":{"address":{"addressLocality":"Chattogram","addressCountry":"BD"}},
+    "validThrough":"2099-01-10","datePosted":"2026-11-29"}</script><title>x</title></head><body>Freshers are welcome. Excel, Tally.</body></html>"""
+
+    def fake(self, robots="User-agent: *\nAllow: /\nDisallow: /search\nDisallow: /api/\n"):
+        calls = []
+        def fetch(url, **kw):
+            calls.append(url)
+            if url.endswith("/robots.txt"):
+                return 200, robots
+            if url.endswith("sitemap-job-details.xml"):
+                return 200, self.SITEMAP
+            if "IJOB202680815" in url:
+                return 200, self.PAGE1
+            if "IJOB202680900" in url:
+                return 200, self.PAGE2
+            return 404, ""
+        return fetch, calls
+
+    def test_imports_facts_only_and_links_back(self):
+        from .nextjobz import import_nextjobz
+        from .models import Job
+        fetch, calls = self.fake()
+        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual((s["listed"], s["created"]), (2, 2))
+        a = Job.objects.get(external_id="nj:IJOB202680815")
+        self.assertEqual((a.title, a.company.name, a.location), ("Territory Sales Manager", "Akij Food & Beverage ltd", "Dhaka"))
+        self.assertEqual((a.experience_max_years, a.experience_stated, a.description), (3, True, ""))
+        self.assertEqual(str(a.deadline), "2099-12-06")
+        self.assertTrue(a.apply_url.startswith("https://nextjobz.com.bd/jobs/"))
+        b = Job.objects.get(external_id="nj:IJOB202680900")
+        self.assertEqual((b.company.name, b.experience_max_years, b.experience_stated), ("Abul Khair Group", 0, True))
+        self.assertIn("Chattogram", b.location)
+        # second run: nothing new fetched, job that left the sitemap is closed
+        self.SITEMAP = self.SITEMAP.replace("IJOB202680900", "IJOB000000001")
+        fetch, calls = self.fake()
+        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual(s["closed"], 1)
+        self.assertFalse(Job.objects.get(external_id="nj:IJOB202680900").is_active)
+
+    def test_respects_robots_and_switch(self):
+        import os
+        from unittest import mock
+        from .nextjobz import import_nextjobz
+        fetch, calls = self.fake(robots="User-agent: *\nDisallow: /\n")
+        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertIn("robots", s["error"])
+        self.assertFalse(any("IJOB" in c for c in calls))
+        with mock.patch.dict(os.environ, {"ENABLE_NEXTJOBZ": "0"}):
+            self.assertIn("off", import_nextjobz(fetch=fetch)["error"])
+
+    def test_unstated_experience_is_not_claimed(self):
+        from .nextjobz import parse_job_page
+        info = parse_job_page("<title>Sous Chef at Zen Restaurant – Dhaka | NextJobz</title><body>Cook great food.</body>")
+        self.assertEqual((info["title"], info["company"], info["stated"]), ("Sous Chef", "Zen Restaurant", False))

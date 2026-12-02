@@ -68,6 +68,7 @@ class Job(models.Model):
     remote = models.BooleanField(default=False)
     majors = models.CharField(max_length=120, blank=True, help_text="Comma separated, blank = any major")
     experience_max_years = models.PositiveSmallIntegerField(default=0, help_text="0–1 = fresher friendly")
+    experience_stated = models.BooleanField(default=True, help_text="False when the posting doesn't say — the UI then shows 'see posting'")
     salary_min = models.PositiveIntegerField(null=True, blank=True, help_text="BDT / month")
     salary_max = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True)
