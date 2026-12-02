@@ -36,7 +36,7 @@ export default function CategoryDirectory({ L, kind = "job", active, division, e
         {d.divisions.map((v) => (
           <button key={v.name} type="button" className={division === v.name ? "on" : ""} disabled={!v.count && division !== v.name}
             onClick={() => onDivision(division === v.name ? "" : v.name)}>
-            📍 {v.name} <small>({n(v.count)})</small>
+            {v.name === "Remote" ? "🌍" : "📍"} {v.name === "Remote" && L ? "রিমোট" : v.name} <small>({n(v.count)})</small>
           </button>
         ))}
       </div>
@@ -60,8 +60,8 @@ export default function CategoryDirectory({ L, kind = "job", active, division, e
         </button>
       )}
       <p className="cd-note">
-        {L ? "সংখ্যাগুলো আমাদের কাছে থাকা আসল, খোলা চাকরি — কোম্পানির নিজস্ব ক্যারিয়ার পেজ ও NextJobz-এর পাবলিক জব লিস্ট থেকে। ০ মানে এখন এই ক্যাটাগরিতে কিছু নেই; নিচের লিংকে Bdjobs/LinkedIn-এ দেখো।"
-          : "Counts are real open jobs we hold — from companies' own career pages and NextJobz's public job list. 0 means none right now — use the Bdjobs/LinkedIn links below."}
+        {L ? "সংখ্যাগুলো আমাদের কাছে থাকা আসল, খোলা চাকরি — কোম্পানির নিজস্ব ক্যারিয়ার পেজ, NextJobz-এর পাবলিক জব লিস্ট এবং Himalayas ও Jobicy-র রিমোট জব API থেকে (প্রতিটা কার্ডে সোর্স লেখা থাকে)। ০ মানে এখন এই ক্যাটাগরিতে কিছু নেই; নিচের লিংকে Bdjobs/LinkedIn-এ দেখো।"
+          : "Counts are real open jobs we hold — from companies' own career pages, NextJobz's public job list and the Himalayas & Jobicy remote-job APIs (each card names its source). 0 means none right now — use the Bdjobs/LinkedIn links below."}
       </p>
     </section>
   );

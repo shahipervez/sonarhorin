@@ -34,7 +34,10 @@ class JobSerializer(serializers.ModelSerializer):
     def get_source_site(self, j):
         """Job board the posting was taken from (shown as "via …"), "" for company career pages / ATS."""
         u = (j.source_url or "").lower()
-        return "NextJobz" if "nextjobz.com.bd" in u else "LinkedIn" if "linkedin.com" in u else ""
+        for host, name in (("nextjobz.com.bd", "NextJobz"), ("himalayas.app", "Himalayas"), ("jobicy.com", "Jobicy"), ("linkedin.com", "LinkedIn")):
+            if host in u:
+                return name
+        return ""
 
     def get_category(self, j):
         from .categories import LABELS, categorize

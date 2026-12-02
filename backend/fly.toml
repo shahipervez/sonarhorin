@@ -12,6 +12,14 @@ primary_region = "sin"  # Singapore (closest to Bangladesh)
   SECURE_SSL_REDIRECT = "false"
   COOKIE_SECURE = "false"
   TRUST_X_FORWARDED_FOR = "true"
+  # Database on the persistent volume below — without it every machine stop/deploy wipes jobs and accounts.
+  SQLITE_PATH = "/data/db.sqlite3"
+  NEXTJOBZ_PAGES_PER_RUN = "400"
+
+# One-time: fly volumes create sonarhorin_data --region sin --size 1
+[mounts]
+  source = "sonarhorin_data"
+  destination = "/data"
 
 [http_service]
   internal_port = 8080

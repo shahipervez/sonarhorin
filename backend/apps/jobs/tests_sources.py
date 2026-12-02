@@ -238,3 +238,51 @@ class NextJobzTests(TestCase):
         from .nextjobz import parse_job_page
         info = parse_job_page("<title>Sous Chef at Zen Restaurant – Dhaka | NextJobz</title><body>Cook great food.</body>")
         self.assertEqual((info["title"], info["company"], info["stated"]), ("Sous Chef", "Zen Restaurant", False))
+
+
+class RemoteBoardsTests(TestCase):
+    def feed(self, cursor=""):
+        jobs = [
+            {"title": "Junior Frontend Developer", "companyName": "Acme Remote", "locationRestrictions": [], "seniority": ["Entry-level"],
+             "applicationLink": "https://himalayas.app/companies/acme/jobs/junior-frontend?utm_source=api", "guid": "https://himalayas.app/companies/acme/jobs/junior-frontend",
+             "pubDate": 1764547200, "expiryDate": 4102444800, "excerpt": "React, TypeScript", "employmentType": "Full Time"},
+            {"title": "Senior Data Engineer", "companyName": "US Only Co", "locationRestrictions": [{"alpha2": "US", "name": "United States"}],
+             "seniority": ["Senior"], "applicationLink": "https://himalayas.app/companies/usonly/jobs/sde", "guid": "https://himalayas.app/companies/usonly/jobs/sde",
+             "pubDate": 1764547200, "expiryDate": 4102444800, "excerpt": "Spark", "employmentType": "Full Time"},
+            {"title": "Support Agent", "companyName": "BD Friendly", "locationRestrictions": [{"alpha2": "BD", "name": "Bangladesh"}, {"alpha2": "IN", "name": "India"}],
+             "applicationLink": "https://himalayas.app/companies/bdf/jobs/support", "guid": "https://himalayas.app/companies/bdf/jobs/support",
+             "pubDate": 1764547200, "expiryDate": 1000000000, "excerpt": "", "employmentType": "Full Time"},
+        ]
+        return {"jobs": jobs, "nextCursor": ""}
+
+    def test_himalayas_keeps_bd_open_jobs_with_link_back(self):
+        from unittest import mock
+        import os
+        from .models import Job
+        from .remote_boards import import_himalayas
+        fetch = lambda url, **kw: (200, self.feed())
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "0"}):
+            s = import_himalayas(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual(s["created"], 1)  # US-only skipped (enough jobs), expired BD job skipped
+        j = Job.objects.get()
+        self.assertEqual((j.title, j.location, j.experience_max_years, j.experience_stated), ("Junior Frontend Developer", "Remote · Worldwide", 0, True))
+        self.assertTrue(j.apply_url.startswith("https://himalayas.app/companies/acme/jobs/junior-frontend"))
+        from .serializers import JobSerializer
+        self.assertEqual(JobSerializer(j, context={"my_apps": {}}).data["source_site"], "Himalayas")
+
+    def test_fills_up_to_minimum_with_labelled_other_remote_jobs(self):
+        from unittest import mock
+        import os
+        from .models import Job
+        from .remote_boards import import_himalayas
+        fetch = lambda url, **kw: (200, self.feed())
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "10000"}):
+            import_himalayas(fetch=fetch, sleep=lambda s: None)
+        us = Job.objects.get(title="Senior Data Engineer")
+        self.assertEqual(us.location, "Remote · United States only")
+        self.assertEqual((us.experience_max_years, us.experience_stated), (5, True))
+
+    def test_rate_limit_stops_cleanly(self):
+        from .remote_boards import import_himalayas
+        s = import_himalayas(fetch=lambda url, **kw: (429, ""), sleep=lambda s: None)
+        self.assertIn("429", s["error"])

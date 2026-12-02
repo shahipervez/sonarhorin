@@ -748,10 +748,10 @@ function JobCard({ j, onOpen, L, CH }) {
         </div>
       </header>
       <div className="jmeta">
-        <span>📍 {j.remote ? (L ? "রিমোট" : "Remote") : j.location}</span>
+        <span>{j.remote ? "🌍" : "📍"} {j.remote ? (/^remote/i.test(j.location) ? j.location.replace(/^Remote/, L ? "রিমোট" : "Remote") : (L ? "রিমোট" : "Remote")) : j.location}</span>
         <span>🗂 {j.job_type_label}</span>
         {j.salary_min ? <span>💸 {money(j.salary_min, j.salary_max, L)}</span> : null}
-        {dl != null && (
+        {dl != null && dl <= 60 && (
           <span className={dl <= 5 ? "urgent" : ""}>
             ⏳ {L ? `${dl} দিন বাকি` : `${dl}d left`}
           </span>

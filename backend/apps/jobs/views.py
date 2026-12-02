@@ -52,7 +52,9 @@ class JobListView(APIView):
             qs = qs.filter(company__slug=slug)
         if (loc := p.get("location")):
             qs = qs.filter(Q(location__icontains=loc) | Q(remote=True))
-        if (div := p.get("division")):
+        if p.get("division") == "Remote":
+            qs = qs.filter(remote=True)
+        elif (div := p.get("division")):
             from .categories import DIVISIONS
             words = dict(DIVISIONS).get(div, ())
             hit = Q(pk__in=[])
@@ -303,11 +305,12 @@ class CategoryDirectoryView(APIView):
                 qs = qs.filter(job_type="internship")
             elif kind == "job":
                 qs = qs.exclude(job_type="internship")
-            counts, divs, companies, new = {}, {}, set(), 0
+            counts, divs, companies, new, remote = {}, {}, set(), 0, 0
             since = timezone.now() - timedelta(hours=24)
-            for j in qs.only("title", "majors", "location", "posted_at", "company__name", "company__industry", "company_id"):
+            for j in qs.only("title", "majors", "location", "remote", "posted_at", "company__name", "company__industry", "company_id").iterator(chunk_size=2000):
                 c = categorize(j)
                 counts[c] = counts.get(c, 0) + 1
+                remote += j.remote
                 d = division_of(j.location)
                 if d:
                     divs[d] = divs.get(d, 0) + 1
@@ -317,7 +320,7 @@ class CategoryDirectoryView(APIView):
                 "stats": {"live_jobs": sum(counts.values()), "companies": len(companies), "new_jobs": new},
                 "categories": [{"id": cid, "en": en, "bn": bn, "icon": icon, "count": counts.get(cid, 0)} for cid, en, bn, icon, _, _ in CATEGORY_LIST]
                 + ([{"id": "other", "en": "Other roles", "bn": "অন্যান্য", "icon": "✨", "count": counts["other"]}] if counts.get("other") else []),
-                "divisions": [{"name": n, "count": divs.get(n, 0)} for n, _ in DIVISIONS],
+                "divisions": [{"name": n, "count": divs.get(n, 0)} for n, _ in DIVISIONS] + [{"name": "Remote", "count": remote}],
             }
             cache.set(key, data, 300)
         return Response(data)

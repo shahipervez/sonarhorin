@@ -17,6 +17,7 @@ _LAST_STATS = None
 _IS_RUNNING = False
 _LOCK = threading.Lock()
 _LAST_LINKEDIN = None
+_LOCK_FILE = None
 
 # Default interval: 60 minutes (configurable via env var AUTO_SCRAPE_INTERVAL_MINUTES)
 INTERVAL_MINUTES = int(os.environ.get("AUTO_SCRAPE_INTERVAL_MINUTES", "60"))
@@ -48,7 +49,7 @@ def _worker_loop():
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
             _company_upkeep()
-            boards = import_all() + _feeds() + _nextjobz()
+            boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
             _maybe_linkedin(stats)
@@ -96,6 +97,24 @@ def _nextjobz():
         return []
 
 
+_LAST_REMOTE = None
+
+
+def _remote_boards():
+    """Himalayas + Jobicy remote jobs — every 6 hours (their data is cached for an hour+ anyway)."""
+    global _LAST_REMOTE
+    if _LAST_REMOTE and (timezone.now() - _LAST_REMOTE).total_seconds() < 6 * 3600:
+        return []
+    try:
+        from apps.jobs.remote_boards import import_remote_boards
+        out = import_remote_boards()
+        _LAST_REMOTE = timezone.now()
+        return out
+    except Exception as e:
+        log.error("remote boards import failed: %s", e)
+        return []
+
+
 def _maybe_linkedin(stats, force=False, **kw):
     """Automatically collect latest live Bangladesh jobs and fresh vacancies."""
     global _LAST_LINKEDIN
@@ -124,6 +143,15 @@ def start_scheduler():
         pass
 
     if _SCHEDULER_THREAD is not None and _SCHEDULER_THREAD.is_alive():
+        return
+    # gunicorn runs several workers — only the one holding this lock imports jobs (no double requests to job sites)
+    global _LOCK_FILE
+    try:
+        import fcntl
+        _LOCK_FILE = open(os.path.join(os.environ.get("TMPDIR", "/tmp"), "sonarhorin-scheduler.lock"), "w")
+        fcntl.flock(_LOCK_FILE, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, ImportError):
+        log.info("Job scheduler already running in another worker.")
         return
 
     _SCHEDULER_THREAD = threading.Thread(target=_worker_loop, daemon=True, name="JobScraperScheduler")

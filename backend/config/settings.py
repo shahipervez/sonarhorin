@@ -93,7 +93,9 @@ if os.getenv("POSTGRES_DB"):
         }
     }
 else:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+    # SQLITE_PATH lets production keep the database on a persistent volume (fly.toml mounts /data).
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.getenv("SQLITE_PATH") or BASE_DIR / "db.sqlite3",
+                             "OPTIONS": {"timeout": 20}}}
 
 AUTH_USER_MODEL = "accounts.User"
 
