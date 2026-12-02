@@ -1,3 +1,5 @@
+import { CREATIVE, bento, cosmos, magazine, nakshi, neo, story } from "./creative";
+
 // Portfolio website generator. Pure HTML + CSS (no scripts), so the same output is used for the live site,
 // the builder preview and the downloaded .html file. All user text is escaped; links must be http(s).
 
@@ -6,6 +8,7 @@ export const TEMPLATES = [
   { id: "developer", name: "Developer", bn: "ডেভেলপার", d: "Dark, terminal hero, project grid.", sw: ["#0B0F14", "#A78BFA"] },
   { id: "bold", name: "Bold", bn: "বোল্ড", d: "Colour block hero, playful cards.", sw: ["#FF5A36", "#FFFFFF"] },
   { id: "bangla", name: "Bilingual", bn: "দ্বিভাষিক", d: "Bangla + English, warm and local.", sw: ["#FFF8EC", "#4B2FD6"] },
+  ...CREATIVE,
 ];
 export const ACCENTS = ["#6B4EFF", "#4B2FD6", "#FF4F9A", "#FF6B4A", "#E8A317", "#3DA5FF", "#DB2777", "#12101C"];
 export const DEFAULT_SECTIONS = ["about", "skills", "projects", "experience", "education", "certificates", "contact"];
@@ -215,7 +218,9 @@ ${order(d).map((k) => S[k] || "").join("")}</main><div class="alp"></div>${foote
 }
 
 const order = (d) => (d.sections?.length ? d.sections : DEFAULT_SECTIONS);
-const BUILDERS = { editorial, developer, bold, bangla };
+const H = { esc, url, initials, linksHtml, contactHtml, footer, verifiedHtml, order: (d) => order(d), BN };
+const wrap = (fn) => (d, v, o) => fn(d, v, o, H);
+const BUILDERS = { editorial, developer, bold, bangla, cosmos: wrap(cosmos), bento: wrap(bento), magazine: wrap(magazine), neo: wrap(neo), story: wrap(story), nakshi: wrap(nakshi) };
 
 /** Full standalone HTML document for a portfolio. */
 export function buildSite({ data, template = "editorial", accent = "#4B2FD6", verified = [], origin = "", slug = "" }) {

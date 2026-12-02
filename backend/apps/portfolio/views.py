@@ -71,3 +71,19 @@ class PublicPortfolio(APIView):
         if not (request.user.is_authenticated and request.user == p.user):
             Portfolio.objects.filter(pk=p.pk).update(views=F("views") + 1)
         return Response(payload(p, p.user, public=True))
+
+
+class DesignForMe(APIView):
+    """POST {text} → {template, accent, why}. Anyone can try (keyword engine); signed-in users get Claude when configured."""
+
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "ai"
+
+    def get_throttles(self):
+        from rest_framework.throttling import ScopedRateThrottle
+        return [ScopedRateThrottle()]
+
+    def post(self, request):
+        from .design import design
+        profile = (request.data.get("profile") if isinstance(request.data.get("profile"), dict) else None) or {}
+        return Response(design(str(request.data.get("text", "")), profile, use_ai=request.user.is_authenticated))

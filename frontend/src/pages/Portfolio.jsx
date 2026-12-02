@@ -54,6 +54,9 @@ export default function Portfolio() {
   const [slugMsg, setSlugMsg] = useState(null);
   const [gh, setGh] = useState(null);
   const [skillIn, setSkillIn] = useState("");
+  const [wish, setWish] = useState("");
+  const [designing, setDesigning] = useState(false);
+  const [why, setWhy] = useState("");
   const dirty = useRef(false);
 
   useEffect(() => {
@@ -116,6 +119,19 @@ export default function Portfolio() {
     setGh(null); toast(`Added ${chosen.length} projects from GitHub`);
   };
 
+  const designForMe = async () => {
+    setDesigning(true);
+    try {
+      const r = await api("/api/portfolio/design/", { method: "POST", body: { text: wish, profile: { skills: p.data.skills, headline: p.data.headline } } });
+      up({ template: r.template, accent: r.accent }); setWhy(r.why);
+    } catch (x) { toast(x.message || "Try again"); } finally { setDesigning(false); }
+  };
+  const surprise = () => {
+    const others = TEMPLATES.filter((t) => t.id !== p.template);
+    const t = others[Math.floor(Math.random() * others.length)];
+    up({ template: t.id, accent: ACCENTS[Math.floor(Math.random() * ACCENTS.length)] }); setWhy(`🎲 ${t.name} — ${t.d}`);
+  };
+
   if (!p) return <div className="page"><div className="wrap"><p className="muted">Loading your website…</p></div></div>;
   const d = p.data;
   const secs = d.sections || DEFAULT_SECTIONS;
@@ -150,11 +166,21 @@ export default function Portfolio() {
       <div className="pf-body">
         <aside className="pf-editor">
           <Sec open={open} setOpen={setOpen} k="template" title="1 · Template & colour">
+            <div className="pf-wish">
+              <b>✨ <span className="bn">কেমন ওয়েবসাইট চাও? লিখে দাও —</span> I'll design it</b>
+              <textarea rows={2} value={wish} onChange={(e) => setWish(e.target.value)} maxLength={500}
+                placeholder="e.g. dark space theme in purple · আমাদের দেশি নকশিকাঁথার মতো, লাল · fun and colourful like stickers" />
+              <div className="pf-wish-row">
+                <button type="button" className="btn btn-ink sm" disabled={designing} onClick={designForMe}>{designing ? "Designing…" : "✨ Design it for me"}</button>
+                <button type="button" className="btn btn-out sm" onClick={surprise}>🎲 Surprise me</button>
+              </div>
+              {why && <p className="small muted">{why}</p>}
+            </div>
             <div className="tpl-grid">
               {TEMPLATES.map((t) => (
                 <button key={t.id} className={`tpl ${p.template === t.id ? "on" : ""}`} onClick={() => up({ template: t.id })}>
                   <span className={`tpl-th th-${t.id}`} style={{ "--a": t.sw[0], "--b": t.sw[1], "--c": p.accent }}><i /><i /><i /></span>
-                  <b>{t.name}</b><small className="bn">{t.bn}</small>
+                  <b>{t.name}</b><small className="bn">{t.bn}</small>{t.tags && <em className="tpl-new">new</em>}
                 </button>
               ))}
             </div>
