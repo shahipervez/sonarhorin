@@ -14,6 +14,7 @@ urlpatterns = [
     path("admin/stats/", views.AdminStats.as_view()),
     path("admin/users/", views.AdminUsers.as_view()),
     path("admin/users/<int:pk>/", views.AdminUser.as_view()),
+    path("admin/users/<int:pk>/reset-link/", views.AdminResetLink.as_view()),
     path("admin/employers/", views.AdminEmployers.as_view()),
     path("admin/employers/<int:pk>/<str:action>/", views.AdminEmployerAction.as_view()),
     path("admin/jobs/", views.AdminReviewJobs.as_view()),

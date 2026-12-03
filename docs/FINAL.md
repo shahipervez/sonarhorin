@@ -42,7 +42,8 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 | Admin | `python manage.py createsuperuser` | `/admin-panel` |
 
 * **Employer panel**: overview, post / edit / close / delete jobs, applicants pipeline (shortlist → interview → hired / not selected), company page (about, website, HR email), brand colour, official logo upload.
-* **Admin dashboard**: users / jobs / applications stats + 14-day charts, jobs by source, review queue (verify employers, approve jobs), users (search, block), site settings (brand colours, announcement bar, employer sign-up on/off, job review on/off), job import status + run now.
+* **Admin dashboard**: users / jobs / applications stats + 14-day charts, jobs by source, review queue (verify employers, approve jobs), users (search, block, copy a one-time **password-reset link** for phone-only users), site settings (**every site colour** — brand, page, top bar, Startup page, CV Studio/Coach — with live preview, 6 presets incl. "Bangladesh" and per-colour reset; announcement bar, employer sign-up on/off, job review on/off), job import status + run now.
+* **Forgot password**: `/forgot-password` emails a one-time link (24 h, dies once used) → `/reset-password/<uid>/<token>`; all other sessions are signed out. The answer never reveals whether an email has an account; 8 requests/hour per IP.
 * Server checks every role on every request; Django admin is staff-only; refresh token lives only in an HttpOnly cookie.
 
 ### Other pages
@@ -112,14 +113,16 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 | `ENABLE_NEXTJOBZ`, `ENABLE_HIMALAYAS`, `ENABLE_JOBICY`, `ENABLE_LINKEDIN_GUEST_SCRAPER` | on | set `0` to switch a source off |
 | `AUTO_SCRAPE_INTERVAL_MINUTES` | 60 | scheduler cycle |
 | `ANTHROPIC_API_KEY` | – | optional AI features (everything works without it) |
-| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | – | needed later for password-reset emails |
+| `EMAIL_BACKEND` | console | set `django.core.mail.backends.smtp.EmailBackend` in production so reset emails are really sent (locally they print in the terminal) |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | – / 587 | your SMTP account (Gmail app password, Zoho, Brevo …) |
+| `SITE_URL` | http://localhost:5173 | the frontend address used in reset links — set to your Vercel URL |
 
 ---
 
 ## 4. Tests
-* Backend: `cd backend && python manage.py test` → **103 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
+* Backend: `cd backend && python manage.py test` → **107 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
 * Frontend: `cd frontend && npm run build`.
 
 ## 5. Not done yet
-* "Forgot password" needs SMTP (email) settings before it can send reset links.
+* Reset emails are only delivered after you add your SMTP settings (table above); until then use the admin "Reset link" button.
 * Bdjobs jobs need Bdjobs' permission (see above).

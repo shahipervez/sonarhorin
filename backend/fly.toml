@@ -16,6 +16,8 @@ primary_region = "sin"  # Singapore (closest to Bangladesh)
   # Database on the persistent volume below — without it every machine stop/deploy wipes jobs and accounts.
   SQLITE_PATH = "/data/db.sqlite3"
   NEXTJOBZ_PAGES_PER_RUN = "1500"
+  # Address used in password-reset links. For real emails also: fly secrets set EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend EMAIL_HOST=... EMAIL_HOST_USER=... EMAIL_HOST_PASSWORD=...
+  SITE_URL = "https://frontend-green-three-15.vercel.app"
 
 # One-time: fly volumes create sonarhorin_data --region sin --size 1
 [mounts]

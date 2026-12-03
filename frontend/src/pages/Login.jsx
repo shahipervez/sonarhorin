@@ -200,9 +200,9 @@ export default function Login() {
                 <span>{L ? "মনে রাখো" : "Remember me"}</span>
               </label>
 
-              <span className="forest-forgot-link">
+              <Link to="/forgot-password" className="forest-forgot-link">
                 {L ? "পাসওয়ার্ড ভুলে গেছো?" : "Forgot Password?"}
-              </span>
+              </Link>
             </div>
 
             {/* Error Message */}

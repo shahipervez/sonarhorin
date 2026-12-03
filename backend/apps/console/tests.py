@@ -105,3 +105,18 @@ class RolesAndPanelsTests(APITestCase):
                                                      "password": "Empl0yer!pass#", "company_name": "Y"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertFalse(EmployerProfile.objects.exists())
+
+
+class ThemeTests(APITestCase):
+    def test_admin_sets_any_colour_and_bad_values_are_refused(self):
+        admin = User.objects.create_user(email="a@x.com", password="Adm1n!pass#", full_name="A", is_staff=True)
+        self.client.force_authenticate(admin)
+        r = self.client.patch("/api/console/admin/settings/", {"theme": {"primary": "#0a66c2", "background": "#F4F8FB", "scPink": "#123456"}}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["primary_color"], "#0A66C2")
+        bad = self.client.patch("/api/console/admin/settings/", {"theme": {"background": "red;}body{display:none"}}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.client.patch("/api/console/admin/settings/", {"theme": {"evil": "#000000"}}, format="json").status_code, 400)
+        self.client.force_authenticate(None)
+        t = self.client.get("/api/console/site/").json()["theme"]
+        self.assertEqual((t["primary"], t["background"], t["scPink"]), ("#0A66C2", "#F4F8FB", "#123456"))

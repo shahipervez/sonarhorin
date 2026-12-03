@@ -37,6 +37,8 @@ const Efficiency = lazy(() => import("./pages/Efficiency"));
 const EfficiencyRun = lazy(() => import("./pages/EfficiencyRun"));
 const EmployerPanel = lazy(() => import("./pages/EmployerPanel"));
 const AdminPanel = lazy(() => import("./pages/AdminPanel"));
+const ForgotPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ResetPassword })));
 
 function PageFallback() {
   return (
@@ -89,6 +91,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
             <Route path="/register" element={<Register />} />
             <Route path="/me" element={P(<Dashboard />)} />
             <Route path="/cv" element={P(<CVJudge />)} />

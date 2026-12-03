@@ -78,3 +78,19 @@
 body.has-announce .nav{top:36px}
 body.has-announce main{padding-top:36px}
 .cs .cd-importing{margin:10px 0 14px;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13.5px}
+
+/* theme editor */
+.cs-presets{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.cs-preset{display:inline-flex;align-items:center;gap:4px;border:1px solid #E5E7EB;background:#fff;border-radius:999px;padding:6px 12px 6px 8px;font:600 12.5px var(--sans);cursor:pointer;color:#111827}
+.cs-preset:hover{border-color:var(--green)}
+.cs-preset i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.12);display:inline-block}
+.cs-preset i:last-of-type{margin-right:4px}
+.cs-theme-group{border:1px solid #EEF0F3;border-radius:12px;padding:4px 12px;margin-bottom:8px;background:#FCFCFD}
+.cs-theme-group summary{cursor:pointer;font:700 13.5px var(--sans);padding:8px 0;color:#111827}
+.cs-theme-group[open] summary{border-bottom:1px dashed #E5E7EB;margin-bottom:8px}
+.cs-color.bad input:not([type=color]){border-color:#EF4444;background:#FEF2F2}
+.cs-x{border:0;background:transparent;cursor:pointer;font-size:16px;color:#6B7280}
+.cs-preview{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;padding:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.cs-preview b{color:var(--ink);font-size:13px}
+.cs-preview .chip{background:var(--lime);color:var(--ink);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.cs-preview a{color:var(--green);font-weight:600}

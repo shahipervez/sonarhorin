@@ -1,15 +1,14 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api } from "./api";
+import { applyTheme } from "./theme";
 
 /** Site-wide settings the admin edits in the control panel: brand colours + an announcement bar. */
 const SiteCtx = createContext({ settings: null, reload: () => {} });
 const DEFAULTS = { primary_color: "#4B2FD6", secondary_color: "#6B4EFF", accent_color: "#FFC23D", announcement: "", announcement_link: "", allow_employer_signup: true };
 
+/** Applies every colour the admin set (theme tokens; older servers only send the three brand colours). */
 export function applyColors(s) {
-  const r = document.documentElement.style;
-  if (s?.primary_color) r.setProperty("--green", s.primary_color);
-  if (s?.secondary_color) r.setProperty("--green2", s.secondary_color);
-  if (s?.accent_color) r.setProperty("--lime", s.accent_color);
+  applyTheme(s?.theme || { primary: s?.primary_color, secondary: s?.secondary_color, accent: s?.accent_color });
 }
 
 export function SiteProvider({ children }) {

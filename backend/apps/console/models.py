@@ -40,6 +40,7 @@ class SiteSettings(models.Model):
     primary_color = models.CharField(max_length=7, default="#4B2FD6", validators=[hex_color])
     secondary_color = models.CharField(max_length=7, default="#6B4EFF", validators=[hex_color])
     accent_color = models.CharField(max_length=7, default="#FFC23D", validators=[hex_color])
+    theme = models.JSONField(default=dict, blank=True, help_text="Any site colour (see apps/console/theme.py) → #RRGGBB.")
     announcement = models.CharField(max_length=200, blank=True)
     announcement_link = models.URLField(blank=True)
     allow_employer_signup = models.BooleanField(default=True)

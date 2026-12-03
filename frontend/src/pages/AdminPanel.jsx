@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { applyColors, useSite } from "../site";
+import { useSite } from "../site";
+import { THEME_PRESETS, THEME_TOKENS, applyTheme } from "../theme";
 import { toast } from "../utils";
 import "../styles/console.css";
 
@@ -134,6 +135,13 @@ function Users() {
     try { const r = await api(`/api/console/admin/users/${u.id}/`, { method: "PATCH", body: { is_active: !u.is_active } }); setD({ ...d, results: d.results.map((x) => (x.id === u.id ? r : x)) }); }
     catch (x) { toast(x.message); }
   };
+  const resetLink = async (u) => {
+    try {
+      const { link } = await api(`/api/console/admin/users/${u.id}/reset-link/`, { method: "POST", body: {} });
+      try { await navigator.clipboard.writeText(link); toast(`Reset link for ${u.name} copied — send it by SMS / WhatsApp. It works once, for 24 h.`); }
+      catch { window.prompt(`Reset link for ${u.name} (works once, 24 h):`, link); }
+    } catch (x) { toast(x.message); }
+  };
   return (
     <div className="cs-card">
       <div className="cs-bar"><h2 className="cs-h2">Users · {fmt(d?.total)}</h2>
@@ -146,7 +154,7 @@ function Users() {
             <td><b>{u.name}</b><small>{u.email.endsWith("@phone.sonarhorin.com") ? u.phone : u.email}{u.company ? ` · ${u.company}` : u.university ? ` · ${u.university}` : ""}</small></td>
             <td><span className={`cs-badge ${u.role === "admin" ? "warn" : u.role === "employer" ? "ok" : ""}`}>{u.role}</span></td>
             <td>{fmtDate(u.joined)}</td><td>{fmtDate(u.last_login)}</td>
-            <td className="cs-row-act">{u.role !== "admin" && <button className={`link ${u.is_active ? "danger" : ""}`} onClick={() => block(u)}>{u.is_active ? "Block" : "Unblock"}</button>}</td>
+            <td className="cs-row-act">{u.role !== "admin" && <button className="link" onClick={() => resetLink(u)} title="Copy a one-time password-reset link">Reset link</button>}{u.role !== "admin" && <button className={`link ${u.is_active ? "danger" : ""}`} onClick={() => block(u)}>{u.is_active ? "Block" : "Unblock"}</button>}</td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -156,28 +164,73 @@ function Users() {
   );
 }
 
+const THEME_GROUPS = [...new Set(THEME_TOKENS.map((t) => t[0]))];
+const THEME_DEFAULTS = Object.fromEntries(THEME_TOKENS.map(([, k, , , , d]) => [k, d]));
+
 function Settings() {
   const { reload } = useSite();
   const [f, setF] = useState(null);
+  const [theme, setTheme] = useState({});
+  const [open, setOpen] = useState("Brand");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api("/api/console/admin/settings/").then(setF).catch((x) => toast(x.message)); }, []);
+  useEffect(() => {
+    api("/api/console/admin/settings/").then((r) => { setF(r); setTheme(r.theme || {}); }).catch((x) => toast(x.message));
+  }, []);
+  useEffect(() => () => reload(), []);  // leaving the tab without saving → back to the saved colours
   if (!f) return <div className="cs-card"><p className="muted">Loading…</p></div>;
-  const set = (k) => (e) => { const v = e.target.type === "checkbox" ? e.target.checked : e.target.value; const n = { ...f, [k]: v }; setF(n); if (k.endsWith("_color")) applyColors(n); };
-  const save = async (e) => {
-    e.preventDefault(); setBusy(true);
-    try { setF(await api("/api/console/admin/settings/", { method: "PATCH", body: f })); reload(); toast("Settings saved — live for everyone ✓"); }
-    catch (x) { toast(x.message); } finally { setBusy(false); }
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const pick = (k) => (e) => {
+    const v = e.target.value.trim();
+    const n = { ...theme, [k]: v };
+    setTheme(n);
+    if (/^#[0-9a-f]{6}$/i.test(v)) applyTheme(n);
   };
-  const reset = () => { const n = { ...f, primary_color: "#4B2FD6", secondary_color: "#6B4EFF", accent_color: "#FFC23D" }; setF(n); applyColors(n); };
+  const preview = (n) => { setTheme(n); applyTheme(n); };
+  const bad = Object.entries(theme).filter(([, v]) => v && !/^#[0-9a-f]{6}$/i.test(v)).map(([k]) => k);
+  const save = async (e) => {
+    e.preventDefault();
+    if (bad.length) return toast("Fix the colour codes marked in red (use #RRGGBB).");
+    setBusy(true);
+    const { primary_color, secondary_color, accent_color, theme: _t, ...rest } = f;  // colours travel in `theme`
+    try {
+      const r = await api("/api/console/admin/settings/", { method: "PATCH", body: { ...rest, theme } });
+      setF(r); setTheme(r.theme || {}); reload(); toast("Settings saved — live for everyone ✓");
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
   return (
     <form className="cs-grid two" onSubmit={save}>
       <div className="cs-card cs-form">
-        <h2 className="cs-h2">Brand colours</h2>
-        {[["primary_color", "Primary (buttons, links)"], ["secondary_color", "Secondary (highlights)"], ["accent_color", "Accent (gold badges)"]].map(([k, l]) => (
-          <label key={k} className="cs-color">{l}<span><input type="color" value={f[k]} onChange={set(k)} /><input value={f[k]} onChange={set(k)} maxLength={7} /></span></label>
+        <h2 className="cs-h2">Site colours</h2>
+        <p className="small muted">Change any colour — you see it live while picking. <b>Save</b> applies it for every visitor.</p>
+        <div className="cs-presets">
+          {Object.entries(THEME_PRESETS).map(([name, p]) => (
+            <button type="button" key={name} className="cs-preset" onClick={() => preview({ ...THEME_DEFAULTS, ...p })} title={`Use the ${name} colours`}>
+              <i style={{ background: p.primary || THEME_DEFAULTS.primary }} /><i style={{ background: p.accent || THEME_DEFAULTS.accent }} /><i style={{ background: p.background || THEME_DEFAULTS.background }} />
+              {name}
+            </button>
+          ))}
+        </div>
+        {THEME_GROUPS.map((g) => (
+          <details key={g} className="cs-theme-group" open={open === g} onToggle={(e) => e.currentTarget.open && setOpen(g)}>
+            <summary>{g}</summary>
+            {THEME_TOKENS.filter((t) => t[0] === g).map(([, k, , , label, d]) => {
+              const v = theme[k] || d;
+              const ok = /^#[0-9a-f]{6}$/i.test(v);
+              return (
+                <label key={k} className={`cs-color${ok ? "" : " bad"}`}>{label}
+                  <span>
+                    <input type="color" value={ok ? v : d} onChange={pick(k)} aria-label={label} />
+                    <input value={v} onChange={pick(k)} maxLength={7} aria-label={`${label} hex`} />
+                    {theme[k] && theme[k].toUpperCase() !== d.toUpperCase() && (
+                      <button type="button" className="cs-x" title="Back to default" onClick={() => { const n = { ...theme }; delete n[k]; preview(n); }}>↺</button>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+          </details>
         ))}
-        <p className="small muted">You see the colours change as you pick them. Save to apply them for every visitor.</p>
-        <div className="cs-actions left"><button type="button" className="btn btn-out sm" onClick={reset}>Reset to default</button></div>
+        <div className="cs-actions left"><button type="button" className="btn btn-out sm" onClick={() => preview({})}>Reset all colours to default</button></div>
       </div>
       <div className="cs-card cs-form">
         <h2 className="cs-h2">Announcement bar</h2>
@@ -186,6 +239,12 @@ function Settings() {
         <h2 className="cs-h2" style={{ marginTop: 16 }}>Employers</h2>
         <label className="cs-check"><input type="checkbox" checked={f.allow_employer_signup} onChange={set("allow_employer_signup")} /> Allow new employer sign-ups</label>
         <label className="cs-check"><input type="checkbox" checked={f.review_employer_jobs} onChange={set("review_employer_jobs")} /> Review every new employer job before it goes live (recommended)</label>
+        <div className="cs-preview">
+          <b>Preview</b>
+          <button type="button" className="btn btn-ink sm">Apply now</button>
+          <span className="chip">Fresher</span>
+          <a href="#preview" onClick={(e) => e.preventDefault()}>A link</a>
+        </div>
         <div className="cs-actions"><button className="btn btn-ink sm" disabled={busy}>{busy ? "Saving…" : "Save settings"}</button></div>
       </div>
     </form>

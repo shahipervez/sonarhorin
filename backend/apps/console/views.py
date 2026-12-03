@@ -26,8 +26,13 @@ from .permissions import IsStaff, IsVerifiedEmployer, employer_company
 
 
 # --------------------------------------------------------------------------- site settings (public)
+def merged_theme(s):
+    return {"primary": s.primary_color, "secondary": s.secondary_color, "accent": s.accent_color, **(s.theme or {})}
+
+
 def site_payload(s):
     return {"primary_color": s.primary_color, "secondary_color": s.secondary_color, "accent_color": s.accent_color,
+            "theme": merged_theme(s),
             "announcement": s.announcement, "announcement_link": s.announcement_link,
             "allow_employer_signup": s.allow_employer_signup}
 
@@ -392,12 +397,24 @@ class AdminSettings(APIView):
     permission_classes = [IsStaff]
     FIELDS = ["primary_color", "secondary_color", "accent_color", "announcement", "announcement_link", "allow_employer_signup", "review_employer_jobs"]
 
+    def _out(self, s):
+        return {**{k: getattr(s, k) for k in self.FIELDS}, "theme": merged_theme(s)}
+
     def get(self, request):
-        s = SiteSettings.get()
-        return Response({k: getattr(s, k) for k in self.FIELDS})
+        return Response(self._out(SiteSettings.get()))
 
     def patch(self, request):
+        from .theme import clean_theme
         s = SiteSettings.get()
+        if "theme" in request.data:
+            theme, errors = clean_theme(request.data["theme"])
+            if errors:
+                return Response({"theme": errors}, status=400)
+            # the three brand colours also live in their own fields (older clients read those)
+            for key, field, default in (("primary", "primary_color", "#4B2FD6"), ("secondary", "secondary_color", "#6B4EFF"),
+                                        ("accent", "accent_color", "#FFC23D")):
+                setattr(s, field, theme.pop(key, default))
+            s.theme = theme
         for k in self.FIELDS:
             if k in request.data:
                 v = request.data[k]
@@ -407,7 +424,7 @@ class AdminSettings(APIView):
         except Exception as e:
             return Response(getattr(e, "message_dict", {"detail": str(e)}), status=400)
         s.save()
-        return Response({k: getattr(s, k) for k in self.FIELDS})
+        return Response(self._out(s))
 
 
 class AdminRunImport(APIView):
@@ -418,3 +435,20 @@ class AdminRunImport(APIView):
     def post(self, request):
         from apps.jobs import scheduler
         return Response(scheduler.trigger_immediate_scrape(queries=request.data.get("queries"), limit=int(request.data.get("limit", 8))))
+
+
+class AdminResetLink(APIView):
+    """A one-time password-reset link the admin can send by SMS / WhatsApp (phone-only accounts have no inbox)."""
+    permission_classes = [IsStaff]
+
+    def post(self, request, pk):
+        from apps.accounts.password_reset import reset_link
+        from django.contrib.auth import get_user_model
+        import logging
+        u = get_user_model().objects.filter(pk=pk).first()
+        if not u:
+            return Response({"detail": "User not found."}, status=404)
+        if u.is_staff and u.pk != request.user.pk:
+            return Response({"detail": "Admins reset their own password."}, status=403)
+        logging.getLogger("security").info("admin reset link admin=%s user=%s", request.user.pk, u.pk)
+        return Response({"link": reset_link(u)})
