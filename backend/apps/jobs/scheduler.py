@@ -17,6 +17,8 @@ _LAST_STATS = None
 _IS_RUNNING = False
 _LOCK = threading.Lock()
 _LAST_LINKEDIN = None
+_LOCK_FILE = None
+PROGRESS = {}  # live progress of the import that is running now, shown in the admin dashboard
 
 # Default interval: 60 minutes (configurable via env var AUTO_SCRAPE_INTERVAL_MINUTES)
 INTERVAL_MINUTES = int(os.environ.get("AUTO_SCRAPE_INTERVAL_MINUTES", "60"))
@@ -33,6 +35,7 @@ def get_status():
         "last_stats": _LAST_STATS,
         "total_active_jobs": Job.objects.filter(is_active=True).count(),
         "total_internships": Job.objects.filter(is_active=True, job_type="internship").count(),
+        "progress": dict(PROGRESS),
     }
 
 
@@ -47,8 +50,15 @@ def _worker_loop():
         try:
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
-            _company_upkeep()
-            boards = import_all() + _feeds()
+            if _first_fill_needed():
+                # empty / new database: the big public sources first, so the site has thousands of jobs within the hour
+                boards = _nextjobz() + _remote_boards()
+                _company_upkeep()
+                boards += import_all() + _feeds()
+            else:
+                _company_upkeep()
+                boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
+            boards.append(_close_stale())
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
             _maybe_linkedin(stats)
@@ -70,7 +80,7 @@ def _company_upkeep():
     try:
         from apps.jobs.wikidata import fetch_missing_logos, fill_missing_websites
         sites = fill_missing_websites(limit=20)
-        logos = fetch_missing_logos(limit=25)
+        logos = fetch_missing_logos(limit=60)
         log.info("company upkeep: %s websites found, %s logos saved", len(sites), logos)
     except Exception as e:
         log.error("company upkeep failed: %s", e)
@@ -83,6 +93,52 @@ def _feeds():
         return import_all_feeds()
     except Exception as e:
         log.error("feed import failed: %s", e)
+        return []
+
+
+def _first_fill_needed():
+    """A new / nearly empty database (fewer than FIRST_FILL_BELOW open jobs): read the big sources in full first."""
+    from apps.jobs.models import Job
+    return Job.objects.filter(is_active=True).count() < int(os.environ.get("FIRST_FILL_BELOW", "300"))
+
+
+def _close_stale(days=30):
+    """LinkedIn search cards have no deadline: close those we haven't seen for a month so the site never shows dead jobs."""
+    from datetime import timedelta
+
+    from apps.jobs.models import Job
+    n = Job.objects.filter(is_active=True, source_url__icontains="linkedin.com", deadline__isnull=True,
+                           posted_at__lt=timezone.now() - timedelta(days=days)).update(is_active=False)
+    return {"feed": "Stale LinkedIn jobs", "created": 0, "updated": 0, "closed": n, "error": ""}
+
+
+def _nextjobz():
+    """NextJobz public job sitemap (robots.txt respected) — every new job page; capped per cycle once the site is full."""
+    try:
+        from apps.jobs.nextjobz import import_nextjobz
+        cap = 100000 if _first_fill_needed() else int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
+        return [import_nextjobz(max_pages=cap)]
+    except Exception as e:
+        log.error("NextJobz import failed: %s", e)
+        return []
+
+
+_LAST_REMOTE = None
+
+
+def _remote_boards():
+    """Himalayas + Jobicy remote jobs — every 6 hours (their data is cached for an hour+ anyway)."""
+    global _LAST_REMOTE
+    if _LAST_REMOTE and (timezone.now() - _LAST_REMOTE).total_seconds() < 6 * 3600:
+        return []
+    try:
+        from apps.jobs.remote_boards import import_himalayas, import_jobicy
+        pages = 600 if _first_fill_needed() else None  # first fill: read deeper to reach MIN_OPEN_JOBS
+        out = [import_himalayas(max_pages=pages), import_jobicy()]
+        _LAST_REMOTE = timezone.now()
+        return out
+    except Exception as e:
+        log.error("remote boards import failed: %s", e)
         return []
 
 
@@ -115,6 +171,20 @@ def start_scheduler():
 
     if _SCHEDULER_THREAD is not None and _SCHEDULER_THREAD.is_alive():
         return
+    # gunicorn runs several workers — only the one holding this lock imports jobs (no double requests to job sites)
+    global _LOCK_FILE
+    import tempfile
+    try:
+        import fcntl  # Linux / macOS
+    except ImportError:  # Windows: runserver is a single process — no lock needed
+        fcntl = None
+    if fcntl:
+        try:
+            _LOCK_FILE = open(os.path.join(tempfile.gettempdir(), "sonarhorin-scheduler.lock"), "w")
+            fcntl.flock(_LOCK_FILE, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            log.info("Job scheduler already running in another worker.")
+            return
 
     _SCHEDULER_THREAD = threading.Thread(target=_worker_loop, daemon=True, name="JobScraperScheduler")
     _SCHEDULER_THREAD.start()

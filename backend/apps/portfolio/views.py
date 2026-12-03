@@ -37,7 +37,7 @@ class MinePortfolio(APIView):
         data = services.clean_data(d.get("data"))
         if len(json.dumps(data)) > services.MAX_JSON:
             return Response({"detail": "Too much content — trim a few projects."}, status=400)
-        tpl = d.get("template") if d.get("template") in dict(Portfolio.TEMPLATES) else "editorial"
+        tpl = d.get("template") if d.get("template") in dict(Portfolio.TEMPLATES) else "harvard"
         accent = d.get("accent") if isinstance(d.get("accent"), str) and len(d.get("accent")) in (4, 7) and d["accent"].startswith("#") else "#6B4EFF"
         p, _ = Portfolio.objects.update_or_create(user=request.user, defaults={
             "slug": slug, "template": tpl, "accent": accent, "data": data,
@@ -71,3 +71,19 @@ class PublicPortfolio(APIView):
         if not (request.user.is_authenticated and request.user == p.user):
             Portfolio.objects.filter(pk=p.pk).update(views=F("views") + 1)
         return Response(payload(p, p.user, public=True))
+
+
+class DesignForMe(APIView):
+    """POST {text} → {template, accent, why}. Anyone can try (keyword engine); signed-in users get Claude when configured."""
+
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "ai"
+
+    def get_throttles(self):
+        from rest_framework.throttling import ScopedRateThrottle
+        return [ScopedRateThrottle()]
+
+    def post(self, request):
+        from .design import design
+        profile = (request.data.get("profile") if isinstance(request.data.get("profile"), dict) else None) or {}
+        return Response(design(str(request.data.get("text", "")), profile, use_ai=request.user.is_authenticated))

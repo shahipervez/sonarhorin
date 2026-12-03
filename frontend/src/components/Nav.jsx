@@ -66,10 +66,10 @@ export default function Nav() {
         </form>
         <NavLink to="/jobs" end>{t("Jobs", "চাকরি")}</NavLink>
         <NavLink to="/internships" className="nl-intern">{t("Internship", "ইন্টার্নশিপ")}</NavLink>
+        <NavLink to="/startup" className="nl-startup"><span>{t("Startup", "স্টার্টআপ")}</span></NavLink>
         <NavLink to="/studio" className="nl-ai">{t("CV Studio", "সিভি স্টুডিও")}</NavLink>
         <NavLink to="/coach" className="nl-ai">{t("Interview Coach", "ইন্টারভিউ কোচ")}</NavLink>
         <NavLink to="/network">{t("Network", "নেটওয়ার্ক")}</NavLink>
-        <NavLink to="/startup" className="nl-startup"><span>{t("Startup", "স্টার্টআপ")}</span></NavLink>
       </div>
       <div className="nav-right" ref={menuRef}>
         <button className="lang" onClick={() => setLang(lang === "bn" ? "en" : "bn")} aria-label={lang === "bn" ? "Switch to English" : "বাংলায় দেখুন"}>
@@ -77,7 +77,7 @@ export default function Nav() {
         </button>
         <button className={`menu-btn ${open ? "open" : ""}`} aria-label="Menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}><span /></button>
         {user ? (
-          <Link to="/me" className="signin"><Icon n="user" />{user.full_name.split(" ")[0]}</Link>
+          <Link to={user.role === "admin" ? "/admin-panel" : user.role === "employer" ? "/employer" : "/me"} className="signin"><Icon n="user" />{user.full_name.split(" ")[0]}</Link>
         ) : (
           <Link to="/login" className="signin">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /></svg>
@@ -86,8 +86,12 @@ export default function Nav() {
         )}
         <div className={`menu ${open ? "open" : ""}`}>
           <Link className="mi" to="/" onClick={() => setTrack("job")}><Icon n="home" />{t("Home", "হোম")}</Link>
+          {user?.role === "admin" && <Link className="mi mi-dash" to="/admin-panel"><Icon n="shield" />{t("Admin dashboard", "অ্যাডমিন ড্যাশবোর্ড")}</Link>}
+          {user?.role === "employer" && <Link className="mi mi-dash" to="/employer"><Icon n="bag" />{t("Employer panel · post jobs", "এমপ্লয়ার প্যানেল")}</Link>}
+          {!user && <Link className="mi" to="/register?as=employer"><Icon n="bag" />{t("For employers · hire freshers", "নিয়োগকর্তাদের জন্য")}</Link>}
           <Link className="mi" to="/jobs"><Icon n="bag" />{t("Fresher jobs · 1-tap apply", "ফ্রেশার জব")}</Link>
           <Link className="mi" to="/internships"><Icon n="prog" />{t("Internships · boarding passes", "ইন্টার্নশিপ")}</Link>
+          <Link className="mi" to="/startup"><Icon n="rocket" />{t("Startup · find funders", "স্টার্টআপ · ফান্ডার খোঁজো")}</Link>
           <Link className="mi" to="/applications"><Icon n="test" />{t("My applications", "আমার আবেদন")}</Link>
           <Link className="mi" to="/studio"><Icon n="cv" />{t("CV Studio · tailor your CV to a job", "সিভি স্টুডিও")}</Link>
           <Link className="mi" to="/coach"><Icon n="bot" />{t("Interview Coach · AI prep for one job", "ইন্টারভিউ কোচ")}</Link>
@@ -97,7 +101,6 @@ export default function Nav() {
           <Link className="mi" to="/programs"><Icon n="prog" />{t("Graduate · Internship · Training", "প্রোগ্রাম ও ট্রেনিং")}</Link>
           <Link className="mi" to="/portfolio"><Icon n="web" />{t("Portfolio website builder", "পোর্টফোলিও ওয়েবসাইট")}</Link>
           <Link className="mi" to="/network"><Icon n="chat" />{t("Network · chat with your people", "নেটওয়ার্ক")}</Link>
-          <Link className="mi" to="/startup"><Icon n="rocket" />{t("Startup · find funders", "স্টার্টআপ · ফান্ডার খোঁজো")}</Link>
           <Link className="mi" to="/certificates"><Icon n="cert" />{t("Certifications", "সার্টিফিকেট")}</Link>
           <Link className="mi" to="/stories"><Icon n="star" />{t("Success stories", "সাফল্যের গল্প")}</Link>
           <Link className="mi" to="/efficiency"><Icon n="shield" />{t("Efficiency Test · for employers", "এফিশিয়েন্সি টেস্ট")}</Link>

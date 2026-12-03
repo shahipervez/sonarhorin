@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import CategoryBoxes, { SUB_CATEGORIES } from "../components/CategoryBoxes";
+import CategoryDirectory from "../components/CategoryDirectory";
 import StoryRail from "../components/StoryRail";
 import { MAJORS } from "../config";
 import { useLang, useT } from "../i18n";
@@ -12,8 +13,8 @@ export const CATEGORIES = [
   { id: "", major: "", en: "All Categories", bn: "সকল ক্যাটাগরি" },
   { id: "it", major: "Computer Science & Engineering", en: "IT & Software", bn: "আইটি ও সফটওয়্যার" },
   { id: "business", major: "Business Administration (BBA)", en: "Business & Growth", bn: "বিজনেস ও মার্কেটিং" },
-  { id: "agriculture", major: "Agriculture & Agribusiness", en: "Agriculture & Biotech", bn: "কৃষি ও এগ্রি-টেক" },
-  { id: "textile", major: "Textile & Apparel", en: "Textile & Apparel", bn: "টেক্সটাইল ও গার্মেন্টস" },
+  { id: "agriculture", major: "Agriculture & Agribusiness", en: "Agriculture", bn: "কৃষি" },
+  { id: "textile", major: "Textile & Apparel", en: "Garments Industry", bn: "গার্মেন্টস ইন্ডাস্ট্রি" },
   { id: "engineering", major: "Electrical / Mechanical", en: "Engineering & Tech", bn: "ইঞ্জিনিয়ারিং ও টেক" },
   // skill & service jobs: no degree major — matched by keywords instead
   { id: "driver", major: "", kw: "driver", en: "Driver", bn: "ড্রাইভার" },
@@ -26,7 +27,8 @@ export const CATEGORIES = [
   { id: "technician", major: "", kw: "mechanic technician", en: "Mechanic / Technician", bn: "মেকানিক / টেকনিশিয়ান" },
 ];
 
-const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering"]);
+const DEGREE_CATS = new Set(["it", "business", "agriculture", "textile", "engineering", "govt", "bank", "ngo", "telecom", "pharma",
+  "driver", "chef", "delivery", "gym", "law", "education", "mechanic", "healthcare", "security", "marketing", "accounting", "design", "hr"]);
 
 export const getCH = (L) => ({
   ats: {
@@ -79,8 +81,8 @@ export const money = (a, b, L) =>
   a
     ? `৳${Math.round(a / 1000)}k${b ? `–${Math.round(b / 1000)}k` : "+"}`
     : L
-    ? "বেতন আলোচনা সাপেক্ষে"
-    : "Salary negotiable";
+    ? "বেতন উল্লেখ নেই"
+    : "Salary not listed";
 
 /** Internships have their own page/layout now — /jobs?type=internship forwards there. */
 export default function Jobs() {
@@ -110,9 +112,12 @@ function JobsBoard() {
     channel: "",
     type: initialType,
     kw: "",
-    cat: DEGREE_CATS.has(sp.get("cat")) ? sp.get("cat") : "",
+    cat: sp.get("cat") && sp.get("type") !== "internship" ? sp.get("cat") : "",
     company: sp.get("company") || "",
+    division: sp.get("division") || "",
+    exp: sp.get("exp") || "",
   });
+  const [dirCat, setDirCat] = useState(null); // category picked in the directory list (any of the server's ids)
 
   const [trackMode, setTrackMode] = useState(initialType === "internship" ? "internship" : "job");
   const [activeJobCat, setActiveJobCat] = useState(initialType === "internship" ? null : sp.get("cat"));
@@ -141,6 +146,7 @@ function JobsBoard() {
   const [bulk, setBulk] = useState(false);
   const [scraping, setScraping] = useState(false);
 
+  const [more, setMore] = useState(false);
   const load = useCallback(() => {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
     api(`/api/jobs/${qs ? `?${qs}` : ""}`)
@@ -181,6 +187,16 @@ function JobsBoard() {
     return () => clearTimeout(id);
   }, [load]);
 
+  const loadMore = () => {
+    if (!data?.has_more || more) return;
+    setMore(true);
+    const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), page: String((data.page || 1) + 1) }).toString();
+    api(`/api/jobs/?${qs}`)
+      .then((d) => setData((o) => ({ ...d, jobs: [...(o?.jobs || []), ...d.jobs.filter((j) => !o?.jobs?.some((x) => x.id === j.id))] })))
+      .catch(() => toast(L ? "আরও জব আনা যায়নি" : "Couldn't load more jobs"))
+      .finally(() => setMore(false));
+  };
+
   const onApplied = () => {
     load();
   };
@@ -201,7 +217,7 @@ function JobsBoard() {
       ...o,
       major: "",
       q: "",
-      kw: cat.kw || "",
+      kw: DEGREE_CATS.has(cat.id) ? "" : cat.kw || "",
       cat: DEGREE_CATS.has(cat.id) ? cat.id : "",
     }));
   };
@@ -249,8 +265,14 @@ function JobsBoard() {
   };
 
   const companyName = data?.jobs?.[0]?.company?.name || (f.company ? f.company.replace(/-/g, " ") : "");
-  const catObj = CATEGORIES.find((c) => c.id && c.id === activeJobCat);
-  const elsewhereQ = f.company ? companyName : f.q || (catObj ? catObj.en : (f.kw ? f.kw.split(" ")[0] : ""));
+  const catObj = CATEGORIES.find((c) => c.id && c.id === activeJobCat) || (dirCat && dirCat.id === f.cat ? dirCat : null);
+  const elsewhereQ = f.cat === "govt" ? "Govt jobs" : f.company ? companyName : f.q || (catObj ? catObj.en.split(" /")[0] : (f.kw ? f.kw.split(" ")[0] : ""));
+  const pickDirCat = (c) => {
+    setDirCat(c);
+    setActiveJobCat(c ? c.id : null);
+    setActiveSubCat("any");
+    setF((o) => ({ ...o, major: "", q: "", kw: "", company: "", cat: c ? c.id : "" }));
+  };
   const groups = f.company && data?.jobs?.length
     ? Object.values(data.jobs.reduce((acc, j) => {
       const id = j.category?.id || "other";
@@ -294,6 +316,7 @@ function JobsBoard() {
         {/* Compact Action Bar right after Category: Live Scraper Sync & Auto-Apply */}
         <div className="jobs-bottom-bar">
           <div className="jbb-left">
+            {user?.role === "admin" && (
             <button
               type="button"
               className={`jbb-btn scraper-btn ${scraping ? "busy" : ""}`}
@@ -308,6 +331,7 @@ function JobsBoard() {
                   : (L ? "লাইভ জব স্ক্র্যাপার সিঙ্ক" : "Sync Live BD Jobs")}
               </span>
             </button>
+            )}
 
             <button
               type="button"
@@ -339,6 +363,12 @@ function JobsBoard() {
             </div>
           </div>
         </div>
+
+        {!f.company && (
+          <CategoryDirectory L={L} kind={trackMode} active={f.cat} division={f.division} exp={f.exp}
+            onPick={pickDirCat} onDivision={(v) => setF((o) => ({ ...o, division: v }))}
+            onExp={(v) => setF((o) => ({ ...o, exp: v }))} />
+        )}
 
         {/* Search bar immediately below Toolbar */}
         <div className="job-filters" style={{ marginTop: 10 }}>
@@ -391,7 +421,7 @@ function JobsBoard() {
                 ...o,
                 major: "",
                 q: "",
-                kw: found?.kw || "",
+                kw: DEGREE_CATS.has(catId) ? "" : found?.kw || "",
                 cat: DEGREE_CATS.has(catId) ? catId : "",
               }));
             }}
@@ -480,8 +510,8 @@ function JobsBoard() {
         <p className="muted small">
           {data
             ? L
-              ? `${data.count}টি সার্কুলার পাওয়া গেছে`
-              : `${data.count} fresher ${trackMode === "internship" ? "internship" : "job"}${data.count === 1 ? "" : "s"}`
+              ? `${(data.total ?? data.count).toLocaleString("bn-BD")}টি সার্কুলার${data.total > data.jobs.length ? ` · ${data.jobs.length.toLocaleString("bn-BD")}টি দেখানো হচ্ছে` : ""}`
+              : `${(data.total ?? data.count).toLocaleString()} ${f.exp === "fresher" ? "fresher " : ""}${trackMode === "internship" ? "internship" : "job"}${(data.total ?? data.count) === 1 ? "" : "s"}${data.total > data.jobs.length ? ` · showing ${data.jobs.length}` : ""}`
             : L
             ? "লোড হচ্ছে…"
             : "Loading…"}
@@ -496,7 +526,7 @@ function JobsBoard() {
           )}
         </p>
 
-        {elsewhereQ && <Elsewhere q={elsewhereQ} L={L} />}
+        {elsewhereQ && <Elsewhere q={elsewhereQ} L={L} govt={f.cat === "govt"} />}
 
         {groups ? (
           groups.map(([cid, label, list]) => (
@@ -514,6 +544,13 @@ function JobsBoard() {
             {data?.jobs.map((j) => (
               <JobCard key={j.id} j={j} L={L} CH={CH} onOpen={() => (user ? setOpen(j) : nav(`/login?next=/jobs`))} />
             ))}
+          </div>
+        )}
+        {data?.has_more && (
+          <div className="jb-more">
+            <button type="button" className="btn btn-out" onClick={loadMore} disabled={more}>
+              {more ? (L ? "আনছি…" : "Loading…") : (L ? `আরও জব দেখাও (${(data.total - data.jobs.length).toLocaleString("bn-BD")} বাকি)` : `Show more jobs (${(data.total - data.jobs.length).toLocaleString()} more)`)}
+            </button>
           </div>
         )}
         {data && data.jobs.length === 0 && (
@@ -567,8 +604,8 @@ function JobsBoard() {
                   <b>{L ? "সঠিক ক্যাটাগরি ও ফিল্টার বেছে নাও" : "Choose the right category & filters"}</b>
                   <p>
                     {L
-                      ? "তোমার ফিল্ড অনুযায়ী (IT, Business, Agriculture, Textile, Engineering) ফিল্টার করো। শুধু ফ্রেশারদের জন্য উন্মুক্ত পদগুলো দেখো।"
-                      : "Filter according to your field (IT, Business, Agriculture, Textile, Engineering). View only 0-experience fresher roles."}
+                      ? "তোমার ফিল্ড অনুযায়ী (IT, Business, Agriculture, Garments, Engineering) ফিল্টার করো। শুধু ফ্রেশারদের জন্য উন্মুক্ত পদগুলো দেখো।"
+                      : "Filter according to your field (IT, Business, Agriculture, Garments, Engineering). View only 0-experience fresher roles."}
                   </p>
                 </div>
               </div>
@@ -672,16 +709,20 @@ export function CompanyLogo({ company, className = "clogo2" }) {
 }
 
 /** Same search on the big job sites — we link out (their listings stay on their sites). Logos are each site's own icon. */
-function Elsewhere({ q, L }) {
+function Elsewhere({ q, L, govt }) {
   const e = encodeURIComponent(q);
-  const sites = [
+  const sites = govt ? [
+    ["BPSC (BCS)", "bpsc.gov.bd", "https://bpsc.gov.bd/"],
+    ["Teletalk All Jobs", "teletalk.com.bd", "https://alljobs.teletalk.com.bd/"],
+    ["Bangladesh Bank", "bb.org.bd", "https://erecruitment.bb.org.bd/"],
+  ] : [
     ["LinkedIn", "linkedin.com", `https://www.linkedin.com/jobs/search/?keywords=${e}&location=Bangladesh`],
     ["Bdjobs", "bdjobs.com", `https://jobs.bdjobs.com/jobsearch.asp?txtsearch=${e}`],
     ["nextjobz", "nextjobz.com.bd", `https://www.google.com/search?q=site%3Anextjobz.com.bd+${e}`],
   ];
   return (
     <div className="jb-else">
-      <span>{L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`}</span>
+      <span>{govt ? (L ? "সরকারি চাকরির অফিসিয়াল সাইট:" : "Official government job sites:") : (L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`)}</span>
       {sites.map(([name, host, url]) => (
         <a key={name} href={url} target="_blank" rel="noopener noreferrer">
           <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" loading="lazy" />{name}<i aria-hidden="true">↗</i>
@@ -704,21 +745,26 @@ function JobCard({ j, onOpen, L, CH }) {
           <p>
             {j.company.name}
             {j.company.is_partner && <span className="partner">✓ Partner</span>}
+            {j.source_site && <span className="jc-via"> · via {j.source_site}</span>}
           </p>
         </div>
       </header>
       <div className="jmeta">
-        <span>📍 {j.remote ? (L ? "রিমোট" : "Remote") : j.location}</span>
+        <span>{j.remote ? "🌍" : "📍"} {j.remote ? (/^remote/i.test(j.location) ? j.location.replace(/^Remote/, L ? "রিমোট" : "Remote") : (L ? "রিমোট" : "Remote")) : j.location}</span>
         <span>🗂 {j.job_type_label}</span>
-        <span>💸 {money(j.salary_min, j.salary_max, L)}</span>
-        {dl != null && (
+        {j.salary_min ? <span>💸 {money(j.salary_min, j.salary_max, L)}</span> : null}
+        {dl != null && dl <= 60 && (
           <span className={dl <= 5 ? "urgent" : ""}>
             ⏳ {L ? `${dl} দিন বাকি` : `${dl}d left`}
           </span>
         )}
       </div>
       <div className="tags">
-        <span className="tag g">{L ? "০ বছর অভিজ্ঞতা" : "0 yrs exp"}</span>
+        {j.experience_stated === false
+          ? <span className="tag">{L ? "অভিজ্ঞতা: পোস্টিং দেখো" : "Experience: see posting"}</span>
+          : <span className="tag g">{!j.experience_max_years
+            ? (L ? "অভিজ্ঞতা লাগবে না" : "No experience needed")
+            : (L ? `কমপক্ষে ${j.experience_max_years} বছর অভিজ্ঞতা` : `${j.experience_max_years}+ yr experience`)}</span>}
         {j.major_list.slice(0, 3).map((m) => (
           <span key={m} className="tag">
             {m}
@@ -731,9 +777,11 @@ function JobCard({ j, onOpen, L, CH }) {
         ))}
       </div>
       <footer>
-        <span className={`chbadge ${c.cls}`} title={c.d}>
-          {c.ic} {c.t}
-        </span>
+        {j.channel !== "portal" && (
+          <span className={`chbadge ${c.cls}`} title={c.d}>
+            {c.ic} {c.t}
+          </span>
+        )}
         {st === "needs_action" ? (
           <button className="btn btn-out sm" onClick={onOpen}>
             {L ? "পোর্টালে শেষ করো →" : "Finish on portal →"}
@@ -742,9 +790,18 @@ function JobCard({ j, onOpen, L, CH }) {
           <span className="applied">
             ✓ {st === "sent" ? (L ? "ইমেইল পাঠানো হয়েছে" : "Emailed") : st === "done" ? (L ? "সাবমিট করা হয়েছে" : "Submitted") : (L ? "আবেদন সম্পন্ন" : "Applied")}
           </span>
+        ) : j.channel === "portal" && j.apply_url ? (
+          <span className="jc-apply">
+            <button className="btn btn-out sm" onClick={onOpen} title={L ? "সিভি + কভার লেটার তৈরি করে আবেদন ট্র্যাক করো" : "Get your CV + cover letter ready and track it"}>
+              {L ? "প্রস্তুতি" : "Prepare"}
+            </button>
+            <a className="btn btn-ink sm" href={j.apply_url} target="_blank" rel="noopener noreferrer">
+              {j.source_site ? (L ? `${j.source_site}-এ আবেদন` : `Apply on ${j.source_site}`) : (L ? "কোম্পানির সাইটে আবেদন" : "Apply on company site")} ↗
+            </a>
+          </span>
         ) : (
           <button className="btn btn-ink sm" onClick={onOpen}>
-            {j.channel === "portal" ? (L ? "অ্যাসিস্টেড আবেদন" : "Assisted apply") : (L ? "১-ট্যাপে আবেদন" : "Apply in 1 tap")}
+            {L ? "১-ট্যাপে আবেদন" : "Apply in 1 tap"}
           </button>
         )}
       </footer>

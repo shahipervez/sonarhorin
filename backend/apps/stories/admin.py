@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 
 from .models import SuccessStory
+from unfold.admin import ModelAdmin
 
 
 @admin.action(description="Approve selected stories (show on the website)")
@@ -16,7 +17,7 @@ def reject(modeladmin, request, qs):
 
 
 @admin.register(SuccessStory)
-class SuccessStoryAdmin(admin.ModelAdmin):
+class SuccessStoryAdmin(ModelAdmin):
     list_display = ["name", "role", "company", "major", "status", "featured", "is_demo", "verified_badge", "created_at"]
     list_filter = ["status", "major", "featured", "is_demo"]
     search_fields = ["name", "company", "role", "user__email"]

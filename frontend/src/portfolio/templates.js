@@ -1,11 +1,15 @@
+import { CREATIVE, bento, cosmos, magazine, neo, story } from "./creative";
+import { PROFESSIONAL, corporate, harvard } from "./professional";
+
 // Portfolio website generator. Pure HTML + CSS (no scripts), so the same output is used for the live site,
 // the builder preview and the downloaded .html file. All user text is escaped; links must be http(s).
 
 export const TEMPLATES = [
-  { id: "editorial", name: "Editorial", bn: "এডিটোরিয়াল", d: "Big serif type, calm and premium.", sw: ["#F6F3EC", "#141414"] },
-  { id: "developer", name: "Developer", bn: "ডেভেলপার", d: "Dark, terminal hero, project grid.", sw: ["#0B0F14", "#A78BFA"] },
-  { id: "bold", name: "Bold", bn: "বোল্ড", d: "Colour block hero, playful cards.", sw: ["#FF5A36", "#FFFFFF"] },
-  { id: "bangla", name: "Bilingual", bn: "দ্বিভাষিক", d: "Bangla + English, warm and local.", sw: ["#FFF8EC", "#4B2FD6"] },
+  ...PROFESSIONAL,
+  { id: "editorial", name: "Editorial", d: "Big serif type, calm and premium.", sw: ["#F6F3EC", "#141414"], group: "Professional" },
+  { id: "developer", name: "Developer", d: "Dark, terminal hero, project grid.", sw: ["#0B0F14", "#A78BFA"], group: "Professional" },
+  { id: "bold", name: "Bold", d: "Colour block hero, playful cards.", sw: ["#FF5A36", "#FFFFFF"], group: "Creative" },
+  ...CREATIVE,
 ];
 export const ACCENTS = ["#6B4EFF", "#4B2FD6", "#FF4F9A", "#FF6B4A", "#E8A317", "#3DA5FF", "#DB2777", "#12101C"];
 export const DEFAULT_SECTIONS = ["about", "skills", "projects", "experience", "education", "certificates", "contact"];
@@ -29,10 +33,6 @@ export const SAMPLE = {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const url = (u) => (/^https?:\/\/[^\s<>"']+$/i.test(String(u || "").trim()) ? esc(String(u).trim()) : "");
 const LINKS = { linkedin: "LinkedIn", github: "GitHub", website: "Website", kaggle: "Kaggle", scholar: "Google Scholar", behance: "Behance", facebook: "Facebook" };
-const BN = {
-  about: ["আমার সম্পর্কে", "About"], skills: ["দক্ষতা", "Skills"], projects: ["প্রজেক্ট", "Projects"], experience: ["অভিজ্ঞতা", "Experience"],
-  education: ["শিক্ষা", "Education"], certificates: ["ভেরিফায়েড", "Verified"], contact: ["যোগাযোগ", "Contact"],
-};
 const initials = (n) => esc((n || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase());
 
 function hexToHsl(hex) {
@@ -60,7 +60,7 @@ function head({ d, accent, fonts, css, origin, slug }) {
 
 const linksHtml = (d, cls = "lk") => Object.entries(d.links || {}).filter(([, v]) => url(v)).map(([k, v]) => `<a class="${cls}" href="${url(v)}" target="_blank" rel="noopener">${LINKS[k] || esc(k)} ↗</a>`).join("");
 const contactHtml = (d) => [d.email && `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`, d.phone && `<a href="tel:${esc(String(d.phone).replace(/\s/g, ""))}">${esc(d.phone)}</a>`].filter(Boolean).join("");
-const footer = (origin) => `<footer class="ft"><span>Built with <a href="${esc(origin || "https://sonarhorin.com")}" target="_blank" rel="noopener">সোনারহরিণ</a> · first jobs for freshers in Bangladesh</span></footer>`;
+const footer = (origin) => `<footer class="ft"><span>Built with <a href="${esc(origin || "https://sonarhorin.com")}" target="_blank" rel="noopener">Sonarhorin</a></span></footer>`;
 const verifiedHtml = (v, cls = "vf") => v.map((c) => `<a class="${cls}" href="${url(c.verify_url)}" target="_blank" rel="noopener"><span class="seal">✓</span><span><b>${esc(c.title)}</b><small>${esc(c.kind)}${c.score != null ? ` · ${esc(c.score)}/100` : ""} · ${esc(c.code)}</small></span><em>Verify ↗</em></a>`).join("");
 
 // ---------------------------------------------------------------- templates
@@ -181,45 +181,15 @@ h1{font:700 clamp(54px,13vw,170px)/.86 'Space Grotesk',sans-serif;letter-spacing
 ${sk && order(d).includes("skills") ? `<div class="mq">${sk}${sk}</div>` : ""}</header><main class="w">${order(d).map((k) => S[k] || "").join("")}</main>${footer(o)}` };
 }
 
-function bangla(d, v, o) {
-  const css = `body{background:#FFF8EC;color:#1E1B16;font:16px/1.75 'Hind Siliguri',Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.alp{height:18px;background:radial-gradient(circle at 9px 9px,var(--ac) 3px,transparent 4px) 0 0/18px 18px,radial-gradient(circle at 9px 9px,transparent 6px,color-mix(in srgb,var(--ac) 35%,transparent) 7px,transparent 8px) 0 0/18px 18px}
-.w{max-width:980px;margin:0 auto;padding:0 22px}
-.hero{text-align:center;padding:70px 0 56px}.av{width:96px;height:96px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;font:700 34px 'Hind Siliguri';color:#fff;background:var(--ac);box-shadow:0 0 0 6px #FFF8EC,0 0 0 8px var(--ac)}
-h1{font:400 clamp(44px,8vw,92px)/1.1 'Galada','Hind Siliguri',cursive;color:var(--ac)}.en1{font:600 clamp(18px,2.4vw,24px) Inter;letter-spacing:-.01em;margin-top:6px}
-.hl{max-width:640px;margin:14px auto 0;color:#5a5446}.chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:22px}
-.chip{background:#fff;border:1px solid #eadfca;border-radius:99px;padding:6px 14px;font-size:14px}.chip.g{background:var(--ac);color:#fff;border-color:var(--ac)}
-.lks{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px}.lk{color:var(--ac);font-weight:600;text-decoration:none;border-bottom:2px solid currentColor}
-section{padding:46px 0;border-top:1px dashed #e2d5bb}h2{display:flex;align-items:baseline;gap:12px;margin-bottom:18px}h2 b{font:400 34px 'Galada',cursive;color:var(--ac)}h2 small{font:600 13px Inter;letter-spacing:.14em;text-transform:uppercase;color:#8a8170}
-.ab{font-size:18px}.sk{display:flex;flex-wrap:wrap;gap:8px}.sk span{background:#fff;border:1px solid #eadfca;border-radius:12px;padding:8px 14px;font-weight:600}
-.pj{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.pc{background:#fff;border:1px solid #eadfca;border-radius:20px;padding:22px;text-decoration:none;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 0 #eadfca;transition:transform .2s,box-shadow .2s}
-.pc:hover{transform:translateY(-3px);box-shadow:0 9px 0 var(--ac)}.pc h3{font-size:19px}.pc p{color:#5a5446;font-size:15px}.pc .tg{margin-top:auto;font-size:13px;color:var(--ac);font-weight:600}
-.tl div{position:relative;padding:0 0 22px 26px;border-left:2px solid #eadfca}.tl div::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--ac)}.tl small{color:#8a8170}.tl b{display:block;font-size:18px}.tl p{color:#5a5446}
-.vf{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #eadfca;border-radius:16px;padding:14px 16px;text-decoration:none;margin-bottom:10px}.vf b{display:block}.vf small{color:#8a8170}.vf em{margin-left:auto;font-style:normal;color:var(--ac);font-weight:700}
-.seal{width:38px;height:38px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
-.ct{text-align:center}.ct a{display:block;font:600 clamp(22px,4vw,36px) Inter;color:var(--ac);text-decoration:none;overflow-wrap:anywhere;margin:4px 0}
-.ft{padding:30px 22px 50px;text-align:center;font-size:13px;color:#8a8170}.ft a{color:var(--ac)}`;
-  const H = (k) => `<h2><b>${BN[k][0]}</b><small>${BN[k][1]}</small></h2>`;
-  const S = {
-    about: d.about && `<section id="about">${H("about")}<p class="ab">${esc(d.about)}</p></section>`,
-    skills: d.skills?.length && `<section id="skills">${H("skills")}<div class="sk">${d.skills.map((s) => `<span>${esc(s)}</span>`).join("")}</div></section>`,
-    projects: d.projects?.length && `<section id="projects">${H("projects")}<div class="pj">${d.projects.map((p) => `<${url(p.link) ? `a href="${url(p.link)}" target="_blank" rel="noopener"` : "div"} class="pc"><h3>${esc(p.title)}</h3><p>${esc(p.desc)}</p>${p.tags?.length ? `<span class="tg">${p.tags.map(esc).join(" · ")}</span>` : ""}</${url(p.link) ? "a" : "div"}>`).join("")}</div></section>`,
-    experience: d.experience?.length && `<section id="experience">${H("experience")}<div class="tl">${d.experience.map((e) => `<div><small>${esc(e.period)}</small><b>${esc(e.role)}${e.org ? ` · ${esc(e.org)}` : ""}</b><p>${esc(e.desc)}</p></div>`).join("")}</div></section>`,
-    education: d.education?.length && `<section id="education">${H("education")}<div class="tl">${d.education.map((e) => `<div><small>${esc(e.year)}</small><b>${esc(e.degree)}</b><p>${esc(e.school)}${e.detail ? ` · ${esc(e.detail)}` : ""}</p></div>`).join("")}</div></section>`,
-    certificates: v.length && `<section id="verified">${H("certificates")}${verifiedHtml(v)}</section>`,
-    contact: contactHtml(d) && `<section id="contact">${H("contact")}<div class="ct">${contactHtml(d)}</div></section>`,
-  };
-  return { css, fonts: "family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;600", body: `<div class="alp"></div><main class="w"><header class="hero"><div class="av">${initials(d.name)}</div>
-<h1>${esc(d.name)}</h1>${d.headline ? `<p class="hl">${esc(d.headline)}</p>` : ""}<div class="chips">${d.location ? `<span class="chip">📍 ${esc(d.location)}</span>` : ""}${d.open_to ? `<span class="chip g">● ${esc(d.open_to)}</span>` : ""}</div><div class="lks">${linksHtml(d)}</div></header>
-${order(d).map((k) => S[k] || "").join("")}</main><div class="alp"></div>${footer(o)}` };
-}
-
 const order = (d) => (d.sections?.length ? d.sections : DEFAULT_SECTIONS);
-const BUILDERS = { editorial, developer, bold, bangla };
+const H = { esc, url, initials, linksHtml, contactHtml, footer, verifiedHtml, order: (d) => order(d), LINKS };
+const wrap = (fn) => (d, v, o) => fn(d, v, o, H);
+const BUILDERS = { harvard: wrap(harvard), corporate: wrap(corporate), editorial, developer, bold, cosmos: wrap(cosmos), bento: wrap(bento),
+  magazine: wrap(magazine), neo: wrap(neo), story: wrap(story), bangla: wrap(harvard), nakshi: wrap(harvard) };  // retired → Harvard
 
 /** Full standalone HTML document for a portfolio. */
-export function buildSite({ data, template = "editorial", accent = "#4B2FD6", verified = [], origin = "", slug = "" }) {
+export function buildSite({ data, template = "harvard", accent = "#4B2FD6", verified = [], origin = "", slug = "" }) {
   const d = { name: "", headline: "", about: "", skills: [], projects: [], experience: [], education: [], links: {}, ...data, _accent: accent };
-  const t = (BUILDERS[template] || editorial)(d, verified || [], origin);
+  const t = (BUILDERS[template] || BUILDERS.harvard)(d, verified || [], origin);
   return `${head({ d, accent, fonts: t.fonts, css: t.css, origin, slug })}<body>${t.body}</body></html>`;
 }

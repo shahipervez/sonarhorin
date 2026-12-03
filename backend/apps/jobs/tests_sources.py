@@ -62,8 +62,9 @@ class MoreSourcesTests(TestCase):
         c = Company.objects.create(name="Rec Co", ats="recruitee", ats_slug="acme", auto_import=True)
         with mock.patch.object(ats, "http", side_effect=router({"recruitee": (200, RECRUITEE)})):
             s = ats.import_company(c)
-        self.assertEqual((s["created"], s["skipped"]), (1, 1))
-        self.assertEqual(Job.objects.get(company=c).job_type, "internship")
+        self.assertEqual((s["created"], s["skipped"]), (2, 0))  # senior kept; the Fresher-only filter hides it
+        self.assertIn("internship", list(Job.objects.filter(company=c).values_list("job_type", flat=True)))
+        self.assertEqual(Job.objects.filter(company=c, experience_max_years__gt=1).count(), 1)
 
     def test_smartrecruiters_detail_and_levels(self):
         c = Company.objects.create(name="SR Co", ats="smartrecruiters", ats_slug="acme", auto_import=True)
@@ -101,8 +102,8 @@ class MoreSourcesTests(TestCase):
         self.assertIn("Page Co", names)
         self.assertNotIn("No slug", names)
 
-    @mock.patch.dict("os.environ", {"ENABLE_LINKEDIN_GUEST_SCRAPER": ""})
-    def test_linkedin_off_by_default(self):
+    @mock.patch.dict("os.environ", {"ENABLE_LINKEDIN_GUEST_SCRAPER": "0"})
+    def test_linkedin_can_be_switched_off(self):
         stats = {"created": 0, "updated": 0}
         scheduler._maybe_linkedin(stats)
         self.assertEqual(stats["linkedin"], "off")
@@ -174,3 +175,177 @@ class NoDemoTests(TestCase):
         self.assertFalse(Company.objects.filter(name__endswith="(demo)").exists())
         self.assertGreaterEqual(Company.objects.filter(auto_import=True).count(), 100)
         self.assertTrue(Company.objects.filter(name="Unilever Bangladesh", ats="careerpage", bd_only=True).exists())
+
+
+class NextJobzTests(TestCase):
+    SITEMAP = """<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url><loc>https://nextjobz.com.bd/jobs/territory-sales-manager-dhaka-IJOB202680815</loc><lastmod>2026-11-30T07:32:34.457Z</lastmod></url>
+    <url><loc>https://nextjobz.com.bd/jobs/junior-accounts-officer-chattogram-IJOB202680900</loc><lastmod>2026-11-30T07:32:34.457Z</lastmod></url>
+    <url><loc>https://nextjobz.com.bd/about</loc></url></urlset>"""
+    PAGE1 = """<html><head><title>Territory Sales Manager at Akij Food &amp; Beverage ltd – Dhaka | NextJobz</title></head>
+    <body><h1>Territory Sales Manager</h1><p>Experience: 3 to 5 years in FMCG sales.</p><p>Application Deadline: 6 Dec, 2099</p></body></html>"""
+    PAGE2 = """<html><head><script type="application/ld+json">{"@type":"JobPosting","title":"Junior Accounts Officer",
+    "hiringOrganization":{"name":"Abul Khair Group"},"jobLocation":{"address":{"addressLocality":"Chattogram","addressCountry":"BD"}},
+    "validThrough":"2099-01-10","datePosted":"2026-11-29"}</script><title>x</title></head><body>Freshers are welcome. Excel, Tally.</body></html>"""
+
+    def fake(self, robots="User-agent: *\nAllow: /\nDisallow: /search\nDisallow: /api/\n"):
+        calls = []
+        def fetch(url, **kw):
+            calls.append(url)
+            if url.endswith("/robots.txt"):
+                return 200, robots
+            if url.endswith("sitemap-job-details.xml"):
+                return 200, self.SITEMAP
+            if "IJOB202680815" in url:
+                return 200, self.PAGE1
+            if "IJOB202680900" in url:
+                return 200, self.PAGE2
+            return 404, ""
+        return fetch, calls
+
+    def test_imports_facts_only_and_links_back(self):
+        from .nextjobz import import_nextjobz
+        from .models import Job
+        fetch, calls = self.fake()
+        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual((s["listed"], s["created"]), (2, 2))
+        a = Job.objects.get(external_id="nj:IJOB202680815")
+        self.assertEqual((a.title, a.company.name, a.location), ("Territory Sales Manager", "Akij Food & Beverage ltd", "Dhaka"))
+        self.assertEqual((a.experience_max_years, a.experience_stated, a.description), (3, True, ""))
+        self.assertEqual(str(a.deadline), "2099-12-06")
+        self.assertTrue(a.apply_url.startswith("https://nextjobz.com.bd/jobs/"))
+        b = Job.objects.get(external_id="nj:IJOB202680900")
+        self.assertEqual((b.company.name, b.experience_max_years, b.experience_stated), ("Abul Khair Group", 0, True))
+        self.assertIn("Chattogram", b.location)
+        # second run: nothing new fetched, job that left the sitemap is closed
+        self.SITEMAP = self.SITEMAP.replace("IJOB202680900", "IJOB000000001")
+        fetch, calls = self.fake()
+        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual(s["closed"], 1)
+        self.assertFalse(Job.objects.get(external_id="nj:IJOB202680900").is_active)
+
+    def test_respects_robots_and_switch(self):
+        import os
+        from unittest import mock
+        from .nextjobz import import_nextjobz
+        fetch, calls = self.fake(robots="User-agent: *\nDisallow: /\n")
+        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertIn("robots", s["error"])
+        self.assertFalse(any("IJOB" in c for c in calls))
+        with mock.patch.dict(os.environ, {"ENABLE_NEXTJOBZ": "0"}):
+            self.assertIn("off", import_nextjobz(fetch=fetch)["error"])
+
+    def test_unstated_experience_is_not_claimed(self):
+        from .nextjobz import parse_job_page
+        info = parse_job_page("<title>Sous Chef at Zen Restaurant – Dhaka | NextJobz</title><body>Cook great food.</body>")
+        self.assertEqual((info["title"], info["company"], info["stated"]), ("Sous Chef", "Zen Restaurant", False))
+
+
+class RemoteBoardsTests(TestCase):
+    def feed(self, cursor=""):
+        jobs = [
+            {"title": "Junior Frontend Developer", "companyName": "Acme Remote", "locationRestrictions": [], "seniority": ["Entry-level"],
+             "applicationLink": "https://himalayas.app/companies/acme/jobs/junior-frontend?utm_source=api", "guid": "https://himalayas.app/companies/acme/jobs/junior-frontend",
+             "pubDate": 1764547200, "expiryDate": 4102444800, "excerpt": "React, TypeScript", "employmentType": "Full Time"},
+            {"title": "Senior Data Engineer", "companyName": "US Only Co", "locationRestrictions": [{"alpha2": "US", "name": "United States"}],
+             "seniority": ["Senior"], "applicationLink": "https://himalayas.app/companies/usonly/jobs/sde", "guid": "https://himalayas.app/companies/usonly/jobs/sde",
+             "pubDate": 1764547200, "expiryDate": 4102444800, "excerpt": "Spark", "employmentType": "Full Time"},
+            {"title": "Support Agent", "companyName": "BD Friendly", "locationRestrictions": [{"alpha2": "BD", "name": "Bangladesh"}, {"alpha2": "IN", "name": "India"}],
+             "applicationLink": "https://himalayas.app/companies/bdf/jobs/support", "guid": "https://himalayas.app/companies/bdf/jobs/support",
+             "pubDate": 1764547200, "expiryDate": 1000000000, "excerpt": "", "employmentType": "Full Time"},
+        ]
+        return {"jobs": jobs, "nextCursor": ""}
+
+    def test_himalayas_keeps_bd_open_jobs_with_link_back(self):
+        from unittest import mock
+        import os
+        from .models import Job
+        from .remote_boards import import_himalayas
+        fetch = lambda url, **kw: (200, self.feed())
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "0"}):
+            s = import_himalayas(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual(s["created"], 1)  # US-only skipped (enough jobs), expired BD job skipped
+        j = Job.objects.get()
+        self.assertEqual((j.title, j.location, j.experience_max_years, j.experience_stated), ("Junior Frontend Developer", "Remote · Worldwide", 0, True))
+        self.assertTrue(j.apply_url.startswith("https://himalayas.app/companies/acme/jobs/junior-frontend"))
+        from .serializers import JobSerializer
+        self.assertEqual(JobSerializer(j, context={"my_apps": {}}).data["source_site"], "Himalayas")
+
+    def test_fills_up_to_minimum_with_labelled_other_remote_jobs(self):
+        from unittest import mock
+        import os
+        from .models import Job
+        from .remote_boards import import_himalayas
+        fetch = lambda url, **kw: (200, self.feed())
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "10000", "REMOTE_FILL_FOREIGN": "1"}):
+            import_himalayas(fetch=fetch, sleep=lambda s: None)
+        us = Job.objects.get(title="Senior Data Engineer")
+        self.assertEqual(us.location, "Remote · United States only")
+        self.assertEqual((us.experience_max_years, us.experience_stated), (5, True))
+
+    def test_rate_limit_stops_cleanly(self):
+        from .remote_boards import import_himalayas
+        s = import_himalayas(fetch=lambda url, **kw: (429, ""), sleep=lambda s: None)
+        self.assertIn("429", s["error"])
+
+
+class RealDataShapeTests(TestCase):
+    """Shapes taken from the live sites on 3 Dec 2026 (title + JSON-LD of a real NextJobz page, a Himalayas API row)."""
+
+    def test_real_nextjobz_page(self):
+        import os
+        from .nextjobz import parse_job_page
+        page = open(os.path.join(os.path.dirname(__file__), "fixtures", "nextjobz_job_page.html")).read()
+        i = parse_job_page(page)
+        self.assertEqual((i["title"], i["company"], i["location"]), ("Assistant Manager (Production- Biscuit)", "Akij Bakers Ltd", "Gazipur (Tongi)"))
+        self.assertEqual((i["years"], i["stated"], i["job_type"], str(i["deadline"])), (7, True, "full_time", "2026-12-11"))
+        self.assertIn("Bakery", i["skills"])
+        self.assertEqual(i["majors"], "")  # nothing invented from the long description
+
+    def test_himalayas_string_location_restrictions(self):
+        import os
+        from unittest import mock
+        from .models import Job
+        from .remote_boards import import_himalayas
+        row = {"title": "Art Director", "companyName": "Precision Medicine Group", "locationRestrictions": ["United States"],
+               "seniority": ["Director"], "applicationLink": "https://himalayas.app/companies/p/jobs/art?utm_source=api",
+               "guid": "https://himalayas.app/companies/p/jobs/art", "pubDate": 1796266336, "expiryDate": 1801450332,
+               "excerpt": "Art Director", "employmentType": "Full Time"}
+        bd = {**row, "title": "Support Agent", "locationRestrictions": ["Bangladesh", "India"], "guid": "https://himalayas.app/companies/p/jobs/sa",
+              "applicationLink": "https://himalayas.app/companies/p/jobs/sa?utm_source=api", "seniority": ["Entry-level"]}
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "0"}):
+            s = import_himalayas(fetch=lambda u, **k: (200, {"jobs": [row, bd], "nextCursor": ""}), sleep=lambda s: None)
+        self.assertEqual(s["created"], 1)
+        j = Job.objects.get()
+        self.assertEqual((j.title, j.location), ("Support Agent", "Remote · Bangladesh, India"))
+
+    def test_first_fill_and_stale_close(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from . import scheduler
+        from .models import Job
+        self.assertTrue(scheduler._first_fill_needed())
+        c = Company.objects.create(name="LI Co")
+        old = Job.objects.create(company=c, title="Old", source_url="https://www.linkedin.com/jobs/view/1", posted_at=timezone.now() - timedelta(days=40))
+        new = Job.objects.create(company=c, title="New", source_url="https://www.linkedin.com/jobs/view/2")
+        self.assertEqual(scheduler._close_stale()["closed"], 1)
+        old.refresh_from_db(); new.refresh_from_db()
+        self.assertEqual((old.is_active, new.is_active), (False, True))
+
+
+class BangladeshFirstTests(TestCase):
+    def test_bd_jobs_listed_first_and_foreign_remote_off_by_default(self):
+        import os
+        from unittest import mock
+        from rest_framework.test import APIClient
+        from .models import Job
+        from .remote_boards import import_himalayas
+        c = Company.objects.create(name="Dhaka Co")
+        row = {"title": "US Data Engineer", "companyName": "US Co", "locationRestrictions": ["United States"], "seniority": ["Senior"],
+               "applicationLink": "https://himalayas.app/x?utm_source=api", "guid": "https://himalayas.app/x", "pubDate": 1796266336, "expiryDate": 4102444800}
+        ww = {**row, "title": "Worldwide Support", "locationRestrictions": [], "guid": "https://himalayas.app/y", "applicationLink": "https://himalayas.app/y"}
+        s = import_himalayas(fetch=lambda u, **k: (200, {"jobs": [row, ww], "nextCursor": ""}), sleep=lambda s: None)
+        self.assertEqual(s["created"], 1)  # US-only skipped even though the site has < 10,000 jobs
+        Job.objects.create(company=c, title="Officer, Dhaka", location="Dhaka")
+        titles = [j["title"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
+        self.assertEqual(titles, ["Officer, Dhaka", "Worldwide Support"])

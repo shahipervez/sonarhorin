@@ -4,6 +4,8 @@ import { api, stream } from "../api";
 import { useLang } from "../i18n";
 import { toast } from "../utils";
 import VoiceCoach from "../components/career/VoiceCoach";
+import MockInterview from "../components/career/MockInterview";
+import { useSite } from "../site";
 import { Aurora, JobPicker, Magnetic, Md, ResumePicker, ScoreRing, Tilt, Typewriter, jobFromId, jobReady } from "../components/career/kit";
 
 const CATS = {
@@ -217,7 +219,7 @@ function Plan({ k, L }) {
   );
 }
 
-function KitView({ kit, L }) {
+function KitView({ kit, L, onMock }) {
   const [tab, setTab] = useState("questions");
   const [cat, setCat] = useState("all");
   const [qid, setQid] = useState(kit.kit.questions[0]?.id);
@@ -234,6 +236,10 @@ function KitView({ kit, L }) {
           <h2>{kit.job_title}{kit.company && <em> · {kit.company}</em>}</h2>
           {k.overview && <p className="ck-ov">{k.overview}</p>}
         </div>
+        <button type="button" className="mi-launch ck-mock" onClick={onMock}>
+          <span className="mi-launch-ico">⏱</span>
+          <span><b>{L ? "এই জবে টাইমড মক ইন্টারভিউ" : "Timed mock for this job"}</b><small>{L ? "স্কোর + কী প্র্যাকটিস করবে" : "Score + what to practise"}</small></span>
+        </button>
         {k.focus_areas?.length > 0 && (
           <div className="ck-focus">{k.focus_areas.map((f, i) => <span key={i} style={{ "--i": i }} title={f.prep}>{f.name}</span>)}</div>
         )}
@@ -272,11 +278,17 @@ export default function Coach() {
   const [busy, setBusy] = useState(false);
   const [kit, setKit] = useState(null);
   const [kits, setKits] = useState([]);
+  const [mock, setMock] = useState(null);
+  const [mocks, setMocks] = useState([]);
+  const { settings } = useSite();
+  const coachCfg = settings?.coach || { mcq_seconds: 4, mcq_count: 8, think_seconds: 4, answer_seconds: 60, open_count: 3 };
   const kitRef = useRef(null);
 
   useEffect(() => {
     api("/api/career/resumes/").then((l) => { setResumes(l); if (l[0]) setResumeId(l[0].id); }).catch(() => setResumes([]));
     api("/api/career/kits/").then(setKits).catch(() => {});
+    api("/api/career/mock/").then(setMocks).catch(() => {});
+    if (sp.get("mock")) setMock({ id: sp.get("mock") });
     if (sp.get("job")) jobFromId(sp.get("job")).then(setJob).catch(() => {});
     if (sp.get("from")) api(`/api/career/tailor/${sp.get("from")}/`).then((t) => {
       const [, req = "", resp = ""] = (t.job_text || "").match(/REQUIREMENTS:\n([\s\S]*?)\n\nRESPONSIBILITIES:\n([\s\S]*)/) || [];
@@ -316,6 +328,20 @@ export default function Coach() {
           <Magnetic className={`cx-cta ${jobReady(job) ? "" : "off"}`} onClick={go} disabled={busy}>
             {busy ? (L ? "কিট বানাচ্ছি…" : "Building your kit…") : (L ? "ইন্টারভিউ কিট বানাও" : "Build my interview kit")} <b>✦</b>
           </Magnetic>
+          <button type="button" className={`mi-launch ${jobReady(job) ? "" : "off"}`} onClick={() => {
+            if (!jobReady(job)) { toast(L ? "আগে জব বেছে নাও" : "Pick or paste the job first"); return; }
+            setMock({ start: { ...job, resume_id: useCv ? resumeId : null } });
+          }}>
+            <span className="mi-launch-ico">⏱</span>
+            <span><b>{L ? "টাইমড মক ইন্টারভিউ" : "Timed mock interview"}</b>
+              <small>{L ? `র‍্যাপিড-ফায়ার (${coachCfg.mcq_seconds}s) + ইন্টারভিউ (${coachCfg.think_seconds}s-এ শুরু) → স্কোর আর কী প্র্যাকটিস করবে`
+                : `Rapid-fire (${coachCfg.mcq_seconds}s each) + interview (start in ${coachCfg.think_seconds}s) → score & what to practise`}</small></span>
+          </button>
+          {mocks.length > 0 && (
+            <div className="mi-hist">{mocks.slice(0, 6).map((m) => (
+              <button key={m.id} type="button" onClick={() => setMock({ id: m.id })} title={m.company}>{m.job_title}<em>{m.score ?? "…"}</em></button>
+            ))}</div>
+          )}
         </div>
       </section>
 
@@ -326,7 +352,9 @@ export default function Coach() {
         </div>
       )}
 
-      <div ref={kitRef}>{kit && <KitView key={kit.id} kit={kit} L={L} />}</div>
+      <div ref={kitRef}>{kit && <KitView key={kit.id} kit={kit} L={L} onMock={() => setMock({ start: { kit_id: kit.id, job_title: kit.job_title } })} />}</div>
+      {mock && <MockInterview start={mock.start} resumeId={mock.id} cfg={coachCfg} L={L} onClose={() => setMock(null)}
+        onFinished={(d) => setMocks((l) => [{ id: d.id, job_title: d.job_title, company: d.company, score: d.score }, ...l.filter((x) => x.id !== d.id)])} />}
 
       {kits.length > 0 && (
         <section className="cx-history">

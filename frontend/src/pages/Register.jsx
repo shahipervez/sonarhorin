@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useSite } from "../site";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -24,6 +25,20 @@ export default function Register() {
   const { register } = useAuth();
   const nav = useNavigate();
   const [sp] = useSearchParams();
+  const { settings } = useSite();
+  const [kind, setKind] = useState(sp.get("as") === "employer" ? "employer" : "seeker");
+  const [emp, setEmp] = useState({ full_name: "", email: "", phone: "", password: "", company_name: "", designation: "", company_website: "" });
+  const setE = (k) => (e) => setEmp({ ...emp, [k]: e.target.value });
+  const submitEmployer = async (e) => {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    try {
+      const body = { ...emp, account_type: "employer" };
+      if (body.company_website && !/^https?:\/\//i.test(body.company_website)) body.company_website = `https://${body.company_website}`;
+      await register(body);
+      nav("/employer");
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
   const [form, setForm] = useState({
     full_name: "", phone: "", password: "", university: "", cgpa: "", linkedin: "", github: "",
     major: localStorage.getItem("prothom_field") || "CSE", graduation_year: new Date().getFullYear(),
@@ -104,11 +119,50 @@ export default function Register() {
 
   const fc = (k) => `field ${flash === k ? "flash" : ""} ${auto[k] ? "is-auto" : ""}`;
 
+  const switcher = (
+    <div className="acct-switch" role="tablist" aria-label="Account type">
+      <button type="button" role="tab" aria-selected={kind === "seeker"} className={kind === "seeker" ? "on" : ""} onClick={() => { setKind("seeker"); setErr(""); }}>🎓 I'm looking for a job</button>
+      <button type="button" role="tab" aria-selected={kind === "employer"} className={kind === "employer" ? "on" : ""} onClick={() => { setKind("employer"); setErr(""); }}>🏢 I'm hiring</button>
+    </div>
+  );
+
+  if (kind === "employer") return (
+    <div className="page auth-page">
+      <form className="auth-card wide" onSubmit={submitEmployer}>
+        {switcher}
+        <h1 className="h2">Hire fresh talent<br />on Sonarhorin.</h1>
+        <p className="muted">Create an employer account. Our team verifies your company (usually within a working day) — then you can post jobs, see applicants and brand your company page.</p>
+        {settings?.allow_employer_signup === false ? (
+          <p className="err">Employer sign-up is closed right now. Please contact the Sonarhorin team.</p>
+        ) : (<>
+          <div className="row2">
+            <label className="field"><span>Your full name</span><input required value={emp.full_name} onChange={setE("full_name")} autoComplete="name" /></label>
+            <label className="field"><span>Designation</span><input value={emp.designation} onChange={setE("designation")} placeholder="HR Manager" /></label>
+          </div>
+          <div className="row2">
+            <label className="field"><span>Work email</span><input type="email" required value={emp.email} onChange={setE("email")} placeholder="you@company.com" autoComplete="email" /></label>
+            <label className="field"><span>Phone</span><input required value={emp.phone} onChange={setE("phone")} placeholder="01XXXXXXXXX" autoComplete="tel" /></label>
+          </div>
+          <div className="row2">
+            <label className="field"><span>Company name</span><input required value={emp.company_name} onChange={setE("company_name")} placeholder="Registered company name" /></label>
+            <label className="field"><span>Company website</span><input value={emp.company_website} onChange={setE("company_website")} placeholder="company.com" /></label>
+          </div>
+          <label className="field"><span>Password (min 8)</span><input type="password" required minLength={8} value={emp.password} onChange={setE("password")} autoComplete="new-password" /></label>
+          <PwMeter pw={emp.password} />
+          {err && <p className="err">{err}</p>}
+          <button className="btn btn-ink wide" disabled={busy}>{busy ? "Creating…" : "Create employer account →"}</button>
+        </>)}
+        <p className="muted small">Already have an account? <Link to="/login?as=employer" className="link">Sign in</Link></p>
+      </form>
+    </div>
+  );
+
   return (
     <div className="page auth-page">
       <form className="auth-card wide" onSubmit={submit}>
+        {switcher}
         <h1 className="h2">Your first job<br />starts here.</h1>
-        <p className="muted">ফ্রি ফ্রেশার অ্যাকাউন্ট — শুধুমাত্র ফোন নম্বর দিয়েই রেজিস্টার করুন।</p>
+        <p className="muted">Free account for freshers — sign up with your phone number.</p>
 
         <div className={`cvdrop ${drag ? "drag" : ""} ${parsing ? "busy" : ""} ${cvFile && !parsing ? "done" : ""}`}
              onClick={() => fileRef.current.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}

@@ -23,12 +23,21 @@ class JobSerializer(serializers.ModelSerializer):
     major_list = serializers.ListField(read_only=True)
     my_status = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
+    source_site = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
-        fields = ["id", "title", "company", "location", "remote", "job_type", "job_type_label", "major_list", "experience_max_years",
-                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "my_status",
+        fields = ["id", "title", "company", "location", "remote", "job_type", "job_type_label", "major_list", "experience_max_years", "experience_stated", "source_site",
+                  "salary_min", "salary_max", "description", "requirements", "channel", "apply_url", "posted_at", "deadline", "source", "source_url", "my_status",
                   "category"]
+
+    def get_source_site(self, j):
+        """Job board the posting was taken from (shown as "via …"), "" for company career pages / ATS."""
+        u = (j.source_url or "").lower()
+        for host, name in (("nextjobz.com.bd", "NextJobz"), ("himalayas.app", "Himalayas"), ("jobicy.com", "Jobicy"), ("linkedin.com", "LinkedIn")):
+            if host in u:
+                return name
+        return ""
 
     def get_category(self, j):
         from .categories import LABELS, categorize

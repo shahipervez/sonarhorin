@@ -22,6 +22,9 @@ if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 40):
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
+    "unfold",  # modern admin theme — must come before django.contrib.admin
+    "unfold.contrib.filters",
+    "unfold.contrib.forms",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -46,6 +49,7 @@ INSTALLED_APPS = [
     "apps.network",
     "apps.startups",
     "apps.career",
+    "apps.console",
 ]
 
 MIDDLEWARE = [
@@ -66,7 +70,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -93,7 +97,9 @@ if os.getenv("POSTGRES_DB"):
         }
     }
 else:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+    # SQLITE_PATH lets production keep the database on a persistent volume (fly.toml mounts /data).
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.getenv("SQLITE_PATH") or BASE_DIR / "db.sqlite3",
+                             "OPTIONS": {"timeout": 20}}}
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -130,7 +136,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle", "rest_framework.throttling.AnonRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {
         "user": "3000/hour", "anon": os.getenv("ANON_RATE", "1500/hour"),
-        "login": "10/min", "register": "8/hour", "ai": os.getenv("AI_RATE", "60/hour"), "upload": "40/hour",
+        "login": "10/min", "register": "8/hour", "ai": os.getenv("AI_RATE", "60/hour"), "upload": "40/hour", "password_reset": "8/hour",
     },
 }
 
@@ -153,7 +159,9 @@ LOGIN_MAX_FAILS = 5          # per email + per IP …
 LOGIN_LOCK_MINUTES = 15      # … then locked for this long
 TRUST_X_FORWARDED_FOR = env_bool("TRUST_X_FORWARDED_FOR", False)
 
-CORS_ALLOW_ALL_ORIGINS = True
+# The frontend calls the API through the same-origin /api proxy (Vercel / Vite), so CORS is only for listed origins.
+# Allowing every origin together with credentials would let any website use a visitor's session.
+CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
@@ -190,7 +198,7 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 # ---- Sonarhorin settings ----
 DISCORD_INVITE_URL = os.getenv("DISCORD_INVITE_URL", "https://discord.gg/your-invite-code")
-SITE_URL = os.getenv("SITE_URL", "http://localhost:5173")
+SITE_URL = os.getenv("SITE_URL", "http://127.0.0.1:5173")  # the start scripts serve the website here
 
 # Optional AI. Everything works without a key (built-in rule engines); with a key, CV feedback
 # and the interviewer become LLM-powered.
@@ -210,4 +218,69 @@ EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60 * 24)))  # 24 h
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Sonarhorin Apply <apply@sonarhorin.com>")
+
+
+# --------------------------------------------------------------------------- Django admin (Unfold theme)
+from django.urls import reverse_lazy  # noqa: E402
+
+
+def _nav(title, icon, name, **kw):
+    return {"title": title, "icon": icon, "link": reverse_lazy(name), **kw}
+
+
+LOGIN_REDIRECT_URL = "/admin/"  # only Django admin uses session login; the website uses JWT
+
+UNFOLD = {
+    "SITE_TITLE": "Sonarhorin Admin",
+    "SITE_HEADER": "Sonarhorin",
+    "SITE_SUBHEADER": "Control centre",
+    "SITE_SYMBOL": "work",
+    "SITE_URL": SITE_URL,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "ENVIRONMENT": "apps.console.admin_dashboard.environment_callback",
+    "DASHBOARD_CALLBACK": "apps.console.admin_dashboard.dashboard_callback",
+    "COLORS": {
+        "primary": {"50": "#F3F0FF", "100": "#E9E3FF", "200": "#D4CAFF", "300": "#B6A4FF", "400": "#9479FF", "500": "#6B4EFF",
+                    "600": "#5A38F0", "700": "#4B2FD6", "800": "#3E27AE", "900": "#33228A", "950": "#1F1454"},
+    },
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": True,
+        "navigation": [
+            {"title": "Overview", "items": [
+                _nav("Dashboard", "space_dashboard", "admin:index"),
+                {"title": "Open the website", "icon": "open_in_new", "link": SITE_URL},
+                {"title": "Admin panel (website)", "icon": "admin_panel_settings", "link": SITE_URL.rstrip("/") + "/admin-panel"},
+            ]},
+            {"title": "Jobs", "separator": True, "items": [
+                _nav("Jobs", "work", "admin:jobs_job_changelist"),
+                _nav("Companies", "apartment", "admin:jobs_company_changelist"),
+                _nav("Applications", "send", "admin:jobs_jobapplication_changelist"),
+                _nav("Job feeds", "rss_feed", "admin:jobs_jobfeed_changelist"),
+            ]},
+            {"title": "People", "separator": True, "items": [
+                _nav("Users", "group", "admin:accounts_user_changelist"),
+                _nav("Employers to verify", "verified_user", "admin:console_employerprofile_changelist"),
+                _nav("Roles & groups", "shield_person", "admin:auth_group_changelist"),
+            ]},
+            {"title": "Career AI", "separator": True, "items": [
+                _nav("Rapid-fire questions", "quiz", "admin:career_coachquestion_changelist"),
+                _nav("Mock interviews", "timer", "admin:career_mockinterview_changelist"),
+                _nav("Interview kits", "record_voice_over", "admin:career_interviewkit_changelist"),
+                _nav("Tailored CVs", "description", "admin:career_tailoredresume_changelist"),
+            ]},
+            {"title": "Learning & community", "separator": True, "items": [
+                _nav("Test questions", "checklist", "admin:assessments_question_changelist"),
+                _nav("Programs", "school", "admin:programs_program_changelist"),
+                _nav("Success stories", "auto_stories", "admin:stories_successstory_changelist"),
+                _nav("Startup pitches", "rocket_launch", "admin:startups_pitch_changelist"),
+            ]},
+            {"title": "Site", "separator": True, "items": [
+                _nav("Colours & settings", "palette", "admin:console_sitesettings_changelist"),
+            ]},
+        ],
+    },
+}

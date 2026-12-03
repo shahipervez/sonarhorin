@@ -35,7 +35,7 @@ function Marked({ text, rx }) {
 }
 
 /** The CV rendered like the exported PDF — optionally editable in place. */
-function Paper({ c, template, edit, onEdit, L, marks }) {
+function Paper({ c, template, edit, onEdit, L, marks, onImprove }) {
   const rx = useMarker(edit ? [] : marks);
   const M = (v) => <Marked text={v} rx={rx} />;
   const set = (patch) => onEdit({ ...c, ...patch });
@@ -49,7 +49,7 @@ function Paper({ c, template, edit, onEdit, L, marks }) {
   const bullets = (key, i, list) => list.map((b, bi) => (
     <li key={bi}>{edit
       ? <textarea className="cvp-edit" rows={2} value={b} onChange={(e) => setItem(key, i, { bullets: list.map((x, xj) => (xj === bi ? e.target.value : x)) })} />
-      : M(b)}</li>
+      : <>{M(b)}{onImprove && <button type="button" className="cvp-imp" title={L ? "এই লাইনটা আরও শক্তিশালী করো" : "Make this line stronger"} onClick={() => onImprove(key, i, bi, b)}>✨</button>}</>}</li>
   ));
   return (
     <article className={`cvp ${template} ${edit ? "editing" : ""}`}>
@@ -195,6 +195,145 @@ function Bingo({ a, L }) {
   );
 }
 
+const ST = { met: ["✓", "met"], partial: ["◐", "partial"], missing: ["✗", "missing"] };
+
+/** Requirement-by-requirement: does the CV prove each thing the job asks for? */
+function MatchPanel({ r, before, L }) {
+  const [open, setOpen] = useState(null);
+  if (!r) return null;
+  return (
+    <div className="cx-block mx">
+      <p className="cx-k">{L ? "জব ম্যাচ" : "Job match"}</p>
+      <div className="mx-head">
+        <b className={r.match >= 70 ? "good" : r.match >= 45 ? "ok" : "low"}>{r.match}%</b>
+        {before != null && before !== r.match && <span>{L ? "আগে" : "was"} {before}%</span>}
+        <small>{r.counts.met} {L ? "মিলেছে" : "met"} · {r.counts.partial} {L ? "আংশিক" : "partial"} · {r.counts.missing} {L ? "নেই" : "missing"}</small>
+      </div>
+      <ul className="mx-reqs">
+        {r.requirements.map((q, i) => (
+          <li key={i} className={q.status} onClick={() => setOpen(open === i ? null : i)}>
+            <i aria-label={ST[q.status][1]}>{ST[q.status][0]}</i>
+            <span>{q.text}</span>
+            {open === i && (
+              <small>{q.evidence
+                ? <>{L ? "প্রমাণ: " : "Proof: "}{q.evidence}</>
+                : q.fix || (q.missing?.length
+                  ? (L ? `সিভিতে নেই: ${q.missing.join(", ")} — সত্যি হলে নিচের "গ্যাপ ঠিক করো" থেকে যোগ করো।` : `Not in your CV: ${q.missing.join(", ")} — if you have it, add it in "Fix gaps" below.`)
+                  : (L ? "সিভিতে এর প্রমাণ পাওয়া যায়নি।" : "Nothing in the CV shows this yet."))}</small>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Resume agent: asks about each missing skill instead of guessing — only the user's "yes" adds it. */
+function GapFixer({ t, setT, L }) {
+  const gaps = [...(t.analysis?.report?.gaps?.hard || []), ...(t.analysis?.report?.gaps?.soft || [])];
+  const [skip, setSkip] = useState([]);
+  const [cur, setCur] = useState(null);
+  const [ev, setEv] = useState("");
+  const [target, setTarget] = useState("");
+  const [master, setMaster] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const left = gaps.filter((g) => !skip.includes(g));
+  if (!left.length) return null;
+  const items = [...(t.content.experience || []).map((e, i) => [`exp:${i}`, [e.role, e.org].filter(Boolean).join(" — ")]),
+    ...(t.content.projects || []).map((p, i) => [`proj:${i}`, p.name])];
+  const add = async () => {
+    setBusy(true);
+    try {
+      const r = await api(`/api/career/tailor/${t.id}/gap/`, { method: "POST", body: { keyword: cur, evidence: ev, target, save_master: master } });
+      setT(r); setCur(null); setEv(""); toast(L ? `${cur} যোগ হয়েছে ✓` : `${cur} added ✓`);
+    } catch (e) { toast(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="cx-block gx">
+      <p className="cx-k">{L ? `গ্যাপ ঠিক করো · ${left.length}` : `Fix gaps · ${left.length}`}</p>
+      {cur ? (
+        <div className="gx-form">
+          <b>{L ? `${cur} — কোথায় ব্যবহার করেছো?` : `Where did you use ${cur}?`}</b>
+          <textarea rows={2} maxLength={220} value={ev} onChange={(e) => setEv(e.target.value)}
+            placeholder={L ? "তোমার নিজের কথায় এক লাইন (ঐচ্ছিক) — যেমন: থিসিসের ডেটা দিয়ে ড্যাশবোর্ড বানিয়েছি" : "One line in your own words (optional) — e.g. Built a dashboard from my thesis data"} />
+          {ev && items.length > 0 && (
+            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="">{L ? "কোন অংশে যোগ হবে?" : "Add the line under…"}</option>
+              {items.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select>
+          )}
+          <label><input type="checkbox" checked={master} onChange={(e) => setMaster(e.target.checked)} /> {L ? "মূল সিভিতেও স্কিলটা রাখো" : "Also add the skill to my master CV"}</label>
+          <div className="gx-row">
+            <button className="cx-btn ghost" onClick={() => setCur(null)}>{L ? "বাতিল" : "Cancel"}</button>
+            <button className="cx-btn" disabled={busy} onClick={add}>{busy ? "…" : L ? "যোগ করো" : "Add to CV"}</button>
+          </div>
+        </div>
+      ) : (
+        <ul className="gx-list">
+          {left.slice(0, 6).map((g) => (
+            <li key={g}>
+              <span>{L ? <>তুমি কি <b>{g}</b> জানো/ব্যবহার করেছো?</> : <>Have you used <b>{g}</b>?</>}</span>
+              <div>
+                <button className="cx-btn sm" onClick={() => { setCur(g); setEv(""); setTarget(""); }}>{L ? "হ্যাঁ" : "Yes"}</button>
+                <button className="cx-btn ghost sm" onClick={() => { setSkip([...skip, g]); toast(L ? "ঠিক আছে — সিভিতে দেব না। ইন্টারভিউতে বলো শিখছো।" : "Okay — kept out. If asked, say you're learning it."); }}>{L ? "না" : "No"}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="cx-dim small">{L ? "আমরা নিজে থেকে কিছু যোগ করি না — শুধু তুমি 'হ্যাঁ' বললে।" : "We never add a skill on our own — only when you say yes."}</p>
+    </div>
+  );
+}
+
+function SectionPanel({ r, L }) {
+  if (!r) return null;
+  const fails = r.ats.filter((c) => !c.ok);
+  return (
+    <div className="cx-block sx">
+      <p className="cx-k">{L ? "সেকশন স্কোর" : "Section scores"}</p>
+      {r.sections.map((x) => (
+        <div key={x.section} className="sx-row">
+          <div className="sx-top"><span>{x.section}</span><b>{x.score}</b></div>
+          <div className="sx-bar"><i style={{ width: `${x.score}%` }} className={x.score >= 75 ? "good" : x.score >= 50 ? "ok" : "low"} /></div>
+          {x.fixes.map((f, i) => <small key={i}>→ {f}</small>)}
+        </div>
+      ))}
+      <p className="cx-k" style={{ marginTop: 14 }}>{L ? `ATS চেক · ${r.ats.length - fails.length}/${r.ats.length}` : `ATS checks · ${r.ats.length - fails.length}/${r.ats.length}`}</p>
+      <ul className="sx-ats">
+        {r.ats.map((c) => <li key={c.label} className={c.ok ? "ok" : "no"}><i>{c.ok ? "✓" : "!"}</i><span>{c.label}{!c.ok && <small>{c.fix}</small>}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** ✨ on a bullet → 2–3 stronger versions (no invented numbers or tools) → click one to use it. */
+function ImproveSheet({ job, at, onPick, onClose, L }) {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api(`/api/career/tailor/${job}/bullet/`, { method: "POST", body: { text: at.text } })
+      .then((x) => live && setD(x)).catch((e) => { toast(e.message); onClose(); });
+    return () => { live = false; };
+  }, [job, at.text]);
+  return (
+    <div className="imp-back" onClick={onClose}>
+      <div className="imp" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={L ? "লাইন উন্নত করো" : "Improve bullet"}>
+        <p className="cx-k">✨ {L ? "আরও শক্তিশালী লাইন" : "Stronger versions"}</p>
+        <p className="imp-orig">{at.text}</p>
+        {!d ? <p className="cx-dim">{L ? "লিখছি…" : "Writing…"}</p> : (
+          <>
+            {d.options.map((o, i) => <button key={i} type="button" className="imp-opt" onClick={() => onPick(o)}>{o}</button>)}
+            {d.tip && <p className="imp-tip">💡 {d.tip}</p>}
+            <p className="cx-dim small">{L ? "নতুন কোনো সংখ্যা, টুল বা কোম্পানি যোগ করা হয়নি — শুধু তোমার লাইনটাই ভালো করে লেখা।" : "No new numbers, tools or employers were added — just your line, written better."}</p>
+          </>
+        )}
+        <button type="button" className="cx-btn ghost" onClick={onClose}>{L ? "বন্ধ" : "Close"}</button>
+      </div>
+    </div>
+  );
+}
+
 function Result({ t, setT, L }) {
   const [tab, setTab] = useState("cv");
   const [view, setView] = useState("tailored");
@@ -202,7 +341,15 @@ function Result({ t, setT, L }) {
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(t.content);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setDraft(t.content); setEdit(false); }, [t.id]);
+  const [imp, setImp] = useState(null);
+  useEffect(() => { setDraft(t.content); setEdit(false); }, [t.id, t.updated_at]);
+  const pickBullet = async (text) => {
+    const { key, i, bi } = imp;
+    const content = { ...t.content, [key]: t.content[key].map((x, j) => (j === i ? { ...x, bullets: x.bullets.map((b, k) => (k === bi ? text : b)) } : x)) };
+    setImp(null);
+    try { setT(await api(`/api/career/tailor/${t.id}/`, { method: "PATCH", body: { content } })); toast(L ? "লাইন বদলানো হয়েছে ✓" : "Bullet updated ✓"); }
+    catch (e) { toast(e.message); }
+  };
   const a = t.analysis || {};
   const save = async () => {
     setSaving(true);
@@ -229,6 +376,8 @@ function Result({ t, setT, L }) {
             {t.ai && <span className="cx-ai">✦ Claude</span>}
           </div>
         </div>
+        <MatchPanel r={a.report} before={a.match_before} L={L} />
+        <GapFixer t={t} setT={setT} L={L} key={t.id} />
         <Bingo a={a} L={L} />
         {a.missing?.length > 0 && <p className="cx-dim small">{L ? "ফাঁকা ঘরগুলো — শুধু সত্যি হলে সিভিতে যোগ করো।" : "Empty squares — add them to your CV only if they're true."}</p>}
         {a.changes?.length > 0 && (
@@ -237,6 +386,7 @@ function Result({ t, setT, L }) {
             <ol className="cx-changes">{a.changes.map((c, i) => <li key={i} style={{ "--i": i }}><b>{c.section}</b><span>{c.what}</span>{c.why && <small>{c.why}</small>}</li>)}</ol>
           </div>
         )}
+        <SectionPanel r={a.report} L={L} />
         {[...(a.warnings || []), ...(a.tips || [])].length > 0 && (
           <div className="cx-block cx-notes">{[...(a.warnings || []), ...(a.tips || [])].map((w, i) => <p key={i}>{w}</p>)}</div>
         )}
@@ -272,7 +422,8 @@ function Result({ t, setT, L }) {
           {tab !== "cv"
             ? <Letter c={edit ? draft : t.content} edit={edit} onEdit={setDraft} job={t} />
             : edit || view === "tailored"
-              ? <Paper c={edit ? draft : t.content} template={t.template} edit={edit} onEdit={setDraft} L={L} marks={glow ? a.matched : null} />
+              ? <Paper c={edit ? draft : t.content} template={t.template} edit={edit} onEdit={setDraft} L={L} marks={glow ? a.matched : null}
+                onImprove={edit ? null : (key, i, bi, text) => setImp({ key, i, bi, text })} />
               : view === "compare"
                 ? <BeforeAfter before={t.original || {}} after={t.content} template={t.template} L={L} marks={glow ? a.matched : null} />
                 : <RecruiterScan t={t} L={L} key={t.id}><Paper c={t.content} template={t.template} L={L} marks={a.matched} /></RecruiterScan>}
@@ -283,6 +434,7 @@ function Result({ t, setT, L }) {
           <button className="cx-btn ghost" onClick={() => file(tab === "cv" ? "resume" : "cover", "docx")}>Word</button>
           <Link className="cx-btn ghost" to={`/coach?${t.job ? `job=${t.job}` : `from=${t.id}`}`}>🎤 {L ? "ইন্টারভিউ প্রস্তুতি" : "Prepare the interview"} →</Link>
         </div>
+        {imp && <ImproveSheet job={t.id} at={imp} L={L} onClose={() => setImp(null)} onPick={pickBullet} />}
       </div>
     </section>
   );

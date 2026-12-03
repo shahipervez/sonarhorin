@@ -45,3 +45,25 @@ class PortfolioTests(APITestCase):
             r = self.client.put("/api/portfolio/mine/", {"slug": bad, "data": {}}, format="json")
             self.assertEqual(r.status_code, 400, bad)
         self.assertTrue(self.client.get("/api/portfolio/slug-check/?slug=free-one").data["ok"])
+
+
+class DesignForMeTests(APITestCase):
+    def test_keywords_pick_template_and_colour(self):
+        from rest_framework.test import APIClient
+        c = APIClient()
+        r = c.post("/api/portfolio/design/", {"text": "dark space theme, purple, futuristic"}, format="json").json()
+        self.assertEqual((r["template"], r["accent"]), ("cosmos", "#6B4EFF"))
+        r = c.post("/api/portfolio/design/", {"text": "classic Harvard style academic CV, crimson"}, format="json").json()
+        self.assertEqual((r["template"], r["accent"]), ("harvard", "#A51C30"))
+        r = c.post("/api/portfolio/design/", {"text": "professional profile like a big tech company employee"}, format="json").json()
+        self.assertEqual(r["template"], "corporate")
+        r = c.post("/api/portfolio/design/", {"text": "", "profile": {"skills": ["Figma", "UI"]}}, format="json").json()
+        self.assertEqual(r["template"], "bento")
+
+    def test_new_templates_can_be_saved(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        u = get_user_model().objects.create_user(email="pf@x.com", password="Passw0rd!x", full_name="Pf User")
+        c = APIClient(); c.force_authenticate(u)
+        r = c.put("/api/portfolio/mine/", {"slug": "pf-user", "template": "corporate", "accent": "#0A66C2", "data": {"name": "Pf"}}, format="json")
+        self.assertEqual(r.json()["template"], "corporate")

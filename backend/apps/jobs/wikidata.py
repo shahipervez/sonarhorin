@@ -47,7 +47,8 @@ def find_official_site(name):
         ent = e.get("entities", {}).get(h["id"], {})
         desc = ((ent.get("descriptions") or {}).get("en") or {}).get("value", "")
         in_bd = BANGLADESH in _claim_values(ent, "P17") or "bangladesh" in desc.lower()
-        sites = [s for s in _claim_values(ent, "P856") if s.startswith("http")]
+        from .logos import own_site
+        sites = [s for s in _claim_values(ent, "P856") if s.startswith("http") and own_site(s)]
         if in_bd and sites:
             return sites[0]
     return ""
@@ -59,7 +60,9 @@ def fill_missing_websites(limit=20, stale_days=30):
     from django.db.models import Q
     from .models import Company
     cutoff = timezone.now() - timedelta(days=stale_days)
-    qs = Company.objects.filter(website="").filter(Q(website_lookup_at__isnull=True) | Q(website_lookup_at__lt=cutoff)).order_by("website_lookup_at", "name")[:limit]
+    from .logos import own_site
+    stale = Company.objects.filter(Q(website_lookup_at__isnull=True) | Q(website_lookup_at__lt=cutoff)).order_by("website_lookup_at", "name")
+    qs = [c for c in stale if not own_site(c.website)][:limit]  # none, or only a LinkedIn/Facebook page
     found = []
     for c in qs:
         try:
@@ -70,6 +73,9 @@ def fill_missing_websites(limit=20, stale_days=30):
         c.website_lookup_at = timezone.now()
         fields = ["website_lookup_at"]
         if site:
+            if c.website and not c.careers_url:
+                c.careers_url = c.website[:200]  # keep the LinkedIn/Facebook page as a careers link
+                fields.append("careers_url")
             c.website = site[:200]
             fields.append("website")
             found.append((c.name, site))
@@ -82,7 +88,9 @@ def fetch_missing_logos(limit=25):
     from .logos import fetch_real_logo
     from .models import Company
     done = 0
-    for c in Company.objects.filter(logo="").exclude(website="").order_by("-featured", "name")[:limit]:
+    from .logos import own_site
+    todo = [x for x in Company.objects.filter(logo_blob__isnull=True).exclude(website="").order_by("-featured", "name") if own_site(x.website)]
+    for c in todo[:limit]:
         try:
             done += bool(fetch_real_logo(c))
         except Exception as exc:

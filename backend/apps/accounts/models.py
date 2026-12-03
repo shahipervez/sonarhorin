@@ -61,3 +61,7 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.full_name} <{self.email}>"
+
+    @property
+    def role(self):
+        return "admin" if self.is_staff else "employer" if self.is_employer else "seeker"

@@ -2,10 +2,11 @@ from django.contrib import admin
 
 from .models import Pitch
 from .scoring import score
+from unfold.admin import ModelAdmin
 
 
 @admin.register(Pitch)
-class PitchAdmin(admin.ModelAdmin):
+class PitchAdmin(ModelAdmin):
     list_display = ("name", "user", "sector", "stage", "ask_amount", "status", "readiness", "submitted_at")
     list_filter = ("status", "sector", "stage")
     list_editable = ("status",)

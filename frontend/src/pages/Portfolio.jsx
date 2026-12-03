@@ -54,10 +54,13 @@ export default function Portfolio() {
   const [slugMsg, setSlugMsg] = useState(null);
   const [gh, setGh] = useState(null);
   const [skillIn, setSkillIn] = useState("");
+  const [wish, setWish] = useState("");
+  const [designing, setDesigning] = useState(false);
+  const [why, setWhy] = useState("");
   const dirty = useRef(false);
 
   useEffect(() => {
-    if (!user) { setP({ slug: "your-name", template: "editorial", accent: "#6B4EFF", data: SAMPLE, published: false, show_certificates: true, verified: SAMPLE_VERIFIED, exists: false, demo: true }); return; }
+    if (!user) { setP({ slug: "your-name", template: "harvard", accent: "#6B4EFF", data: SAMPLE, published: false, show_certificates: true, verified: SAMPLE_VERIFIED, exists: false, demo: true }); return; }
     api("/api/portfolio/mine/").then((r) => setP({ ...r, data: { sections: DEFAULT_SECTIONS, ...r.data } })).catch(() => toast("Couldn't load your portfolio"));
   }, [user]);
 
@@ -116,6 +119,19 @@ export default function Portfolio() {
     setGh(null); toast(`Added ${chosen.length} projects from GitHub`);
   };
 
+  const designForMe = async () => {
+    setDesigning(true);
+    try {
+      const r = await api("/api/portfolio/design/", { method: "POST", body: { text: wish, profile: { skills: p.data.skills, headline: p.data.headline } } });
+      up({ template: r.template, accent: r.accent }); setWhy(r.why);
+    } catch (x) { toast(x.message || "Try again"); } finally { setDesigning(false); }
+  };
+  const surprise = () => {
+    const others = TEMPLATES.filter((t) => t.id !== p.template);
+    const t = others[Math.floor(Math.random() * others.length)];
+    up({ template: t.id, accent: ACCENTS[Math.floor(Math.random() * ACCENTS.length)] }); setWhy(`🎲 ${t.name} — ${t.d}`);
+  };
+
   if (!p) return <div className="page"><div className="wrap"><p className="muted">Loading your website…</p></div></div>;
   const d = p.data;
   const secs = d.sections || DEFAULT_SECTIONS;
@@ -125,7 +141,7 @@ export default function Portfolio() {
   return (
     <div className="page pf-page">
       <div className="pf-top">
-        <div className="pf-title"><p className="eyebrow">পেজ ২ · তোমার ওয়েবসাইট</p><h1 className="h3">Portfolio website</h1></div>
+        <div className="pf-title"><p className="eyebrow">Your website</p><h1 className="h3">Portfolio website</h1></div>
         <div className="pf-addr">
           <span className="pre">{location.host}/u/</span>
           <input value={p.slug} onChange={(e) => up({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40) })} aria-label="Your address" disabled={!user} />
@@ -142,7 +158,7 @@ export default function Portfolio() {
 
       {p.demo && (
         <div className="pf-demo">
-          <span className="bn">এটা একটা ডেমো।</span> Log in and we fill it from your profile and CV — then publish it live and download it.
+          <b>This is a demo.</b> Log in and we fill it from your profile and CV — then publish it live and download it.
           <Link className="btn btn-ink sm" to="/login?next=/portfolio">Log in</Link><Link className="link small" to="/register?next=/portfolio">Create free account</Link>
         </div>
       )}
@@ -150,14 +166,24 @@ export default function Portfolio() {
       <div className="pf-body">
         <aside className="pf-editor">
           <Sec open={open} setOpen={setOpen} k="template" title="1 · Template & colour">
-            <div className="tpl-grid">
-              {TEMPLATES.map((t) => (
+            <div className="pf-wish">
+              <b>✨ Describe the website you want — I'll design it</b>
+              <textarea rows={2} value={wish} onChange={(e) => setWish(e.target.value)} maxLength={500}
+                placeholder="e.g. classic Harvard-style CV in crimson · corporate profile like a big-tech employee · dark space theme in purple" />
+              <div className="pf-wish-row">
+                <button type="button" className="btn btn-ink sm" disabled={designing} onClick={designForMe}>{designing ? "Designing…" : "✨ Design it for me"}</button>
+                <button type="button" className="btn btn-out sm" onClick={surprise}>🎲 Surprise me</button>
+              </div>
+              {why && <p className="small muted">{why}</p>}
+            </div>
+            {["Professional", "Creative"].map((g) => (<div key={g}><p className="tpl-group">{g}</p><div className="tpl-grid">
+              {TEMPLATES.filter((t) => t.group === g).map((t) => (
                 <button key={t.id} className={`tpl ${p.template === t.id ? "on" : ""}`} onClick={() => up({ template: t.id })}>
                   <span className={`tpl-th th-${t.id}`} style={{ "--a": t.sw[0], "--b": t.sw[1], "--c": p.accent }}><i /><i /><i /></span>
-                  <b>{t.name}</b><small className="bn">{t.bn}</small>
+                  <b>{t.name}</b><small>{t.d}</small>{["harvard", "corporate"].includes(t.id) && <em className="tpl-new">new</em>}
                 </button>
               ))}
-            </div>
+            </div></div>))}
             <div className="acc-row">{ACCENTS.map((c) => <button key={c} className={`acc ${p.accent === c ? "on" : ""}`} style={{ background: c }} onClick={() => up({ accent: c })} aria-label={`Accent ${c}`} />)}
               <label className="acc custom" title="Custom colour"><input type="color" value={p.accent} onChange={(e) => up({ accent: e.target.value })} />🎨</label></div>
           </Sec>
@@ -203,7 +229,7 @@ export default function Portfolio() {
           <Sec open={open} setOpen={setOpen} k="links" title="7 · Links">
             {LINK_KEYS.map(([k, l]) => <label key={k} className="field sm"><span>{l}</span><input value={d.links?.[k] || ""} onChange={(e) => upD({ links: { ...d.links, [k]: e.target.value } })} placeholder="https://" /></label>)}
           </Sec>
-          <Sec open={open} setOpen={setOpen} k="verified" title="8 · Verified by সোনারহরিণ">
+          <Sec open={open} setOpen={setOpen} k="verified" title="8 · Verified by Sonarhorin">
             <p className="small muted">Certificates you earned here show with a live “Verify” link — employers can check them, you can't edit them. This is what makes your site stronger than a normal portfolio.</p>
             <label className="check"><input type="checkbox" checked={p.show_certificates} onChange={(e) => up({ show_certificates: e.target.checked })} /> Show my certificates</label>
             {(p.verified || []).length ? p.verified.map((c) => <div key={c.code} className="vchip">✓ {c.title} · <code>{c.code}</code></div>)
@@ -226,7 +252,7 @@ export default function Portfolio() {
           <div className={`pf-frame ${device}`}>
             <iframe title="Portfolio preview" srcDoc={html} sandbox="allow-popups allow-popups-to-escape-sandbox" />
           </div>
-          <Scribble className="pf-note" text="লাইভ প্রিভিউ — যা দেখছো, সেটাই পাবলিশ হবে" arrow="up" />
+          <Scribble className="pf-note" text="Live preview — what you see is what gets published" arrow="up" />
         </div>
       </div>
     </div>

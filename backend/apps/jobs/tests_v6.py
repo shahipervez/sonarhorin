@@ -34,13 +34,13 @@ class FeedTests(TestCase):
         f = JobFeed.objects.create(name="NextJobz", url="https://feeds.example.com/rss", permission_confirmed=True)
         with mock.patch.object(A, "http", return_value=(200, RSS)):
             s = feeds.import_feed(f)
-        self.assertEqual((s["created"], s["skipped"]), (1, 2), s)
-        j = Job.objects.get()
+        self.assertEqual((s["created"], s["skipped"]), (2, 1), s)  # non-BD skipped; senior kept
+        j = Job.objects.get(title="Junior Accountant")
         self.assertEqual((j.title, j.company.name, j.apply_url), ("Junior Accountant", "Acme Foods Ltd", "https://jobs.example.com/1"))
         # item gone from the feed → job closed
         with mock.patch.object(A, "http", return_value=(200, "<rss><channel></channel></rss>")):
             s2 = feeds.import_feed(f)
-        self.assertEqual(s2["closed"], 1)
+        self.assertEqual(s2["closed"], 2)
 
     def test_json_feed(self):
         f = JobFeed.objects.create(name="Uni", url="https://feeds.example.com/feed.json", permission_confirmed=True)
@@ -61,7 +61,7 @@ class FilterAndLogoTests(TestCase):
     def test_category_matches_keywords(self):
         r = APIClient().get("/api/jobs/?cat=it").json()
         self.assertEqual([j["title"] for j in r["jobs"]], ["Junior Software Engineer"])
-        r = APIClient().get("/api/jobs/?cat=business").json()
+        r = APIClient().get("/api/jobs/?cat=marketing").json()
         self.assertEqual([j["title"] for j in r["jobs"]], ["Sales Executive"])
 
     def test_company_filter(self):
@@ -69,7 +69,9 @@ class FilterAndLogoTests(TestCase):
         self.assertEqual(r["count"], 1)
 
     def test_logo_url_uses_real_site_icon(self):
-        self.assertIn("domain=www.acme.com.bd", logo_url(self.a))
+        self.assertEqual(logo_url(self.a), "")  # own site but not downloaded yet → initials, no broken <img>
+        self.a.logo_blob = b"\x89PNG"; self.a.save()
+        self.assertEqual(logo_url(self.a), "/api/jobs/logo/acme-soft/?v=4")
         self.assertEqual(logo_url(self.b), "")
 
     def test_featured_lists_real_companies_only(self):

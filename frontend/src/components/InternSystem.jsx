@@ -1,3 +1,4 @@
+import InternStory from "./InternStory";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Planet } from "./InternPlanets";
 
@@ -7,72 +8,14 @@ import { Planet } from "./InternPlanets";
  * Tap a planet → it flies forward spinning fast, then its live openings appear.
  */
 const SYS = [
-  { id: "unpaid", planet: ["Venus", "শুক্র"], size: 46, label: "up", one: ["The morning star — your first light.", "শুকতারা — তোমার প্রথম আলো।"] },
-  { id: "paid", planet: ["Earth", "পৃথিবী"], size: 50, label: "down", one: ["Home — where you earn a living.", "ঘর — যেখানে রোজগার হয়।"] },
-  { id: "corporate", planet: ["Saturn", "শনি"], size: 112, label: "up", one: ["The ringed giant — big & structured.", "বলয়ওয়ালা দানব — বড় ও গোছানো।"] },
-  { id: "remote", planet: ["Uranus", "ইউরেনাস"], size: 80, label: "down", one: ["Spins its own way — work from anywhere.", "নিজের মতো ঘোরে — যেকোনো জায়গা থেকে কাজ।"] },
-  { id: "versity", planet: ["Neptune", "নেপচুন"], size: 78, label: "up", one: ["The last planet — your final semester.", "শেষ গ্রহ — শেষ সেমিস্টার।"] },
+  { id: "unpaid", planet: ["Venus", "শুক্র"], size: 58, label: "up", one: ["The morning star — your first light.", "শুকতারা — তোমার প্রথম আলো।"] },
+  { id: "paid", planet: ["Earth", "পৃথিবী"], size: 64, label: "down", one: ["Home — where you earn a living.", "ঘর — যেখানে রোজগার হয়।"] },
+  { id: "corporate", planet: ["Saturn", "শনি"], size: 82, label: "up", one: ["The ringed giant — big & structured.", "বলয়ওয়ালা দানব — বড় ও গোছানো।"] },
+  { id: "remote", planet: ["Uranus", "ইউরেনাস"], size: 70, label: "down", one: ["Spins its own way — work from anywhere.", "নিজের মতো ঘোরে — যেকোনো জায়গা থেকে কাজ।"] },
+  { id: "versity", planet: ["Neptune", "নেপচুন"], size: 70, label: "up", one: ["The last planet — your final semester.", "শেষ গ্রহ — শেষ সেমিস্টার।"] },
 ];
 const BY = Object.fromEntries(SYS.map((p) => [p.id, p]));
 
-/** Left side: "mission control" — a dial with the 5 planets on an orbit. Hover to preview, tap to launch. */
-function MissionDial({ L, cats, sel, counts, n2, onPick }) {
-  const [hov, setHov] = useState(null);
-  const live = SYS.filter((s) => cats[s.id]);
-  const cur = hov || sel || live[0]?.id;
-  const i = Math.max(0, live.findIndex((s) => s.id === cur));
-  const step = 360 / Math.max(live.length, 1);
-  const angle = -90 + i * step;
-  const c = cats[cur];
-  const total = live.reduce((t, s) => t + (counts[s.id] || 0), 0);
-  const R = 104;
-  return (
-    <div className="isx-dial" onMouseLeave={() => setHov(null)}>
-      <div className="isx-dial-top">
-        <span className="isx-guide-k">{L ? "মিশন কন্ট্রোল" : "Mission control"}</span>
-        <span className="isx-dial-live"><i />{n2(total, L)} {L ? "টা খোলা" : "open now"}</span>
-      </div>
-      <h3 className={L ? "bn" : ""}>{L ? "কোন গ্রহে যাবে?" : "Pick your planet"}</h3>
-
-      <div className="isx-orbit" style={{ "--a": `${angle}deg`, "--c": c?.c || "#FFD23F" }}>
-        <svg className="isx-orbit-ring" viewBox="0 0 260 260" aria-hidden="true">
-          <circle cx="130" cy="130" r={R} fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="1.5" strokeDasharray="3 7" />
-          <circle cx="130" cy="130" r="64" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="1" />
-          {Array.from({ length: 36 }, (_, k) => {
-            const t = (k * 10 * Math.PI) / 180;
-            return <line key={k} x1={130 + Math.cos(t) * 122} y1={130 + Math.sin(t) * 122} x2={130 + Math.cos(t) * (k % 3 ? 126 : 129)} y2={130 + Math.sin(t) * (k % 3 ? 126 : 129)} stroke="rgba(255,255,255,.25)" strokeWidth="1.2" />;
-          })}
-        </svg>
-        <div className="isx-needle" />
-        {live.map((s, k) => {
-          const t = ((-90 + k * step) * Math.PI) / 180;
-          return (
-            <button key={s.id} type="button" className={`isx-orb ${cur === s.id ? "on" : ""}`}
-              style={{ left: `${50 + (Math.cos(t) * R / 260) * 100}%`, top: `${50 + (Math.sin(t) * R / 260) * 100}%`, "--c": cats[s.id].c }}
-              onMouseEnter={() => setHov(s.id)} onFocus={() => setHov(s.id)} onClick={() => onPick(s.id)}
-              aria-label={`${cats[s.id].name[L]} — ${counts[s.id] || 0}`}>
-              <Planet id={s.id} size={s.id === "corporate" ? 34 : 30} />
-              <em>{n2(counts[s.id] || 0, L)}</em>
-            </button>
-          );
-        })}
-        <button type="button" className="isx-core" onClick={() => cur && onPick(cur)} key={cur}>
-          <small>{L ? SYS[SYS.findIndex((x) => x.id === cur)]?.planet[1] : SYS[SYS.findIndex((x) => x.id === cur)]?.planet[0]}</small>
-          <b className={L ? "bn" : ""}>{c?.name[L]}</b>
-          <span>{n2(counts[cur] || 0, L)} {L ? "খোলা" : "open"}</span>
-        </button>
-      </div>
-
-      <div className="isx-ticket" key={`t${cur}`} style={{ "--c": c?.c || "#FFD23F" }}>
-        <div>
-          <span className="isx-ticket-k">{L ? "বোর্ডিং পাস" : "Boarding pass"} · {String(i + 1).padStart(2, "0")}</span>
-          <p className={L ? "bn" : ""}>{BY[cur]?.one[L]}</p>
-        </div>
-        <button type="button" onClick={() => cur && onPick(cur)}>{L ? "লঞ্চ" : "Launch"} <span aria-hidden="true">🚀</span></button>
-      </div>
-    </div>
-  );
-}
 
 function Focus({ L, id, cat, cats, from, list, count, daysLeft, n2, onBack, onSwitch, onSeeAll, onOpenJob }) {
   const ref = useRef(null);
@@ -208,12 +151,9 @@ export default function InternSystem({ cats, sel, counts, onSelect, L, top, onSe
 
   return (
     <div className={`isx ${sel ? "has-sel" : ""}`}>
-      <MissionDial L={L} cats={byCat} sel={sel} counts={counts} n2={n2} onPick={(id) => pick(id)} />
-
       <div className="isx-space">
         {!sel || !byCat[sel] ? (
           <>
-            <span className="isx-sun" aria-hidden="true" />
             <div className="isx-row">
               {SYS.map((s) => {
                 const c = byCat[s.id]; if (!c) return null;
@@ -241,6 +181,8 @@ export default function InternSystem({ cats, sel, counts, onSelect, L, top, onSe
             onBack={() => { setFrom(null); onSelect(""); }} onSwitch={(id, r) => pick(id, r)} onSeeAll={onSeeAll} onOpenJob={onOpenJob} />
         )}
       </div>
+
+      <InternStory L={L} onPlanets={() => document.querySelector(".isx-space")?.scrollIntoView({ behavior: "smooth", block: "center" })} />
     </div>
   );
 }
