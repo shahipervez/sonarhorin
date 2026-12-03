@@ -62,8 +62,9 @@ class MoreSourcesTests(TestCase):
         c = Company.objects.create(name="Rec Co", ats="recruitee", ats_slug="acme", auto_import=True)
         with mock.patch.object(ats, "http", side_effect=router({"recruitee": (200, RECRUITEE)})):
             s = ats.import_company(c)
-        self.assertEqual((s["created"], s["skipped"]), (1, 1))
-        self.assertEqual(Job.objects.get(company=c).job_type, "internship")
+        self.assertEqual((s["created"], s["skipped"]), (2, 0))  # senior kept; the Fresher-only filter hides it
+        self.assertIn("internship", list(Job.objects.filter(company=c).values_list("job_type", flat=True)))
+        self.assertEqual(Job.objects.filter(company=c, experience_max_years__gt=1).count(), 1)
 
     def test_smartrecruiters_detail_and_levels(self):
         c = Company.objects.create(name="SR Co", ats="smartrecruiters", ats_slug="acme", auto_import=True)
@@ -276,7 +277,7 @@ class RemoteBoardsTests(TestCase):
         from .models import Job
         from .remote_boards import import_himalayas
         fetch = lambda url, **kw: (200, self.feed())
-        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "10000"}):
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "10000", "REMOTE_FILL_FOREIGN": "1"}):
             import_himalayas(fetch=fetch, sleep=lambda s: None)
         us = Job.objects.get(title="Senior Data Engineer")
         self.assertEqual(us.location, "Remote · United States only")
@@ -330,3 +331,21 @@ class RealDataShapeTests(TestCase):
         self.assertEqual(scheduler._close_stale()["closed"], 1)
         old.refresh_from_db(); new.refresh_from_db()
         self.assertEqual((old.is_active, new.is_active), (False, True))
+
+
+class BangladeshFirstTests(TestCase):
+    def test_bd_jobs_listed_first_and_foreign_remote_off_by_default(self):
+        import os
+        from unittest import mock
+        from rest_framework.test import APIClient
+        from .models import Job
+        from .remote_boards import import_himalayas
+        c = Company.objects.create(name="Dhaka Co")
+        row = {"title": "US Data Engineer", "companyName": "US Co", "locationRestrictions": ["United States"], "seniority": ["Senior"],
+               "applicationLink": "https://himalayas.app/x?utm_source=api", "guid": "https://himalayas.app/x", "pubDate": 1796266336, "expiryDate": 4102444800}
+        ww = {**row, "title": "Worldwide Support", "locationRestrictions": [], "guid": "https://himalayas.app/y", "applicationLink": "https://himalayas.app/y"}
+        s = import_himalayas(fetch=lambda u, **k: (200, {"jobs": [row, ww], "nextCursor": ""}), sleep=lambda s: None)
+        self.assertEqual(s["created"], 1)  # US-only skipped even though the site has < 10,000 jobs
+        Job.objects.create(company=c, title="Officer, Dhaka", location="Dhaka")
+        titles = [j["title"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
+        self.assertEqual(titles, ["Officer, Dhaka", "Worldwide Support"])

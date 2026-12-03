@@ -25,7 +25,10 @@ def open_jobs(exp=""):
           .select_related("company"))
     if exp == "fresher":
         qs = qs.filter(experience_stated=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
-    return qs
+    # Bangladesh first: on-site jobs in Bangladesh, then remote jobs open to Bangladesh, then other remote jobs
+    from django.db.models import Case, IntegerField, Value, When
+    return qs.annotate(_where=Case(When(remote=False, then=Value(0)), When(location__icontains=" only", then=Value(2)),
+                                   default=Value(1), output_field=IntegerField())).order_by("_where", "-posted_at")
 
 
 class JobListView(APIView):

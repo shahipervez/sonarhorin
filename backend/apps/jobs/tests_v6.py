@@ -34,13 +34,13 @@ class FeedTests(TestCase):
         f = JobFeed.objects.create(name="NextJobz", url="https://feeds.example.com/rss", permission_confirmed=True)
         with mock.patch.object(A, "http", return_value=(200, RSS)):
             s = feeds.import_feed(f)
-        self.assertEqual((s["created"], s["skipped"]), (1, 2), s)
-        j = Job.objects.get()
+        self.assertEqual((s["created"], s["skipped"]), (2, 1), s)  # non-BD skipped; senior kept
+        j = Job.objects.get(title="Junior Accountant")
         self.assertEqual((j.title, j.company.name, j.apply_url), ("Junior Accountant", "Acme Foods Ltd", "https://jobs.example.com/1"))
         # item gone from the feed → job closed
         with mock.patch.object(A, "http", return_value=(200, "<rss><channel></channel></rss>")):
             s2 = feeds.import_feed(f)
-        self.assertEqual(s2["closed"], 1)
+        self.assertEqual(s2["closed"], 2)
 
     def test_json_feed(self):
         f = JobFeed.objects.create(name="Uni", url="https://feeds.example.com/feed.json", permission_confirmed=True)

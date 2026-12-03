@@ -49,14 +49,17 @@ class ATSImportTests(TestCase):
     def test_greenhouse_import_filters_and_closes(self):
         with mock.patch.object(ats, "http", return_value=(200, GH_JOBS)):
             s = ats.import_company(self.gh)
-        self.assertEqual((s["created"], s["skipped"]), (1, 2))  # NY + senior skipped
-        job = Job.objects.get(company=self.gh)
+        self.assertEqual((s["created"], s["skipped"]), (2, 1))  # NY skipped; senior kept (Fresher-only is a filter)
+        senior = Job.objects.get(company=self.gh, external_id="gh:102") if Job.objects.filter(external_id="gh:102").exists() else \
+            Job.objects.filter(company=self.gh).exclude(external_id="gh:101").get()
+        self.assertTrue(senior.experience_stated and senior.experience_max_years > 1)
+        job = Job.objects.get(company=self.gh, external_id="gh:101")
         self.assertEqual((job.external_id, job.apply_channel, job.source), ("gh:101", "portal", "import"))
         self.assertIn("Fresh graduates", job.description)
         self.assertIsNone(job.salary_min)  # we never invent salaries
         with mock.patch.object(ats, "http", return_value=(200, {"jobs": []})):
             s = ats.import_company(self.gh)
-        self.assertEqual(s["closed"], 1)
+        self.assertEqual(s["closed"], 2)
         self.assertFalse(Job.objects.get(pk=job.pk).is_active)
 
     def test_board_error_is_recorded(self):

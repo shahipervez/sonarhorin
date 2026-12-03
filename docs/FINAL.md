@@ -19,9 +19,9 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 | Source | What | How often | Rule we follow |
 |---|---|---|---|
 | **NextJobz** | Every Bangladeshi job in its public sitemap (**1,541 jobs on 3 Dec 2026**) | first run: all; then every hour | robots.txt checked every run, ≥ 1.5 s between pages, facts only + link back, closed when it leaves the sitemap |
-| **Himalayas** API | Remote jobs (120,451 in the feed) — Bangladesh-open first, then others labelled e.g. "Remote · United States only" until the site has 10,000 open jobs | every 6 h | "via Himalayas", Apply link unchanged, expired jobs removed |
+| **Himalayas** API | Remote jobs open to applicants in Bangladesh (worldwide or BD listed). Other countries' remote jobs only with `REMOTE_FILL_FOREIGN=1` | every 6 h | "via Himalayas", Apply link unchanged, expired jobs removed |
 | **Jobicy** API | Remote jobs | every 6 h | credit + original Apply URL |
-| **Company career pages / ATS** (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Recruitee, Workday, JobPosting pages) | 248 companies incl. Bondstein Technologies and Bolstar (SmartRecruiters) | every hour | public APIs / schema.org data |
+| **Company career pages / ATS** (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Recruitee, Workday, JobPosting pages) | 260+ companies incl. IT firms Polygon Technology, Flyte Solutions, Bondstein, Gotipath, Field Nation, Optimizely Bangladesh, plus foodpanda, Bolstar, CIMMYT, WaterAid, SNV, H&M / Primark sourcing offices — only their Bangladesh jobs | every hour | public APIs / schema.org data |
 | **LinkedIn** guest search | Bangladesh jobs | scheduler | `ENABLE_LINKEDIN_GUEST_SCRAPER=0` turns it off; jobs closed after 30 days |
 | **Employers on Sonarhorin** | Jobs posted in the employer panel | live after admin review | — |
 | **Permitted feeds** (`JobFeed` in Django admin) | Any RSS/Atom/JSON feed a site gives you permission for | every hour | only with "permission confirmed" ticked |
@@ -105,7 +105,8 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 | `SQLITE_PATH` | `db.sqlite3` | `/data/db.sqlite3` on Fly (persistent volume) |
 | `DJANGO_SECRET_KEY` | dev key | set a real one in production |
 | `CORS_ALLOWED_ORIGINS` | localhost | your frontend domains |
-| `MIN_OPEN_JOBS` | 10000 | below this the site keeps filling (first-run mode) |
+| `FIRST_FILL_BELOW` | 300 | a new database (fewer open jobs than this) reads NextJobz in full and 600 Himalayas pages first |
+| `REMOTE_FILL_FOREIGN` / `MIN_OPEN_JOBS` | 0 / 10000 | set `REMOTE_FILL_FOREIGN=1` to also add remote jobs limited to other countries until there are `MIN_OPEN_JOBS` |
 | `NEXTJOBZ_PAGES_PER_RUN` | 1500 | new NextJobz pages per hourly cycle once full |
 | `HIMALAYAS_API_KEY`, `HIMALAYAS_PAGES_PER_RUN` | – / 150 | remote jobs |
 | `ENABLE_NEXTJOBZ`, `ENABLE_HIMALAYAS`, `ENABLE_JOBICY`, `ENABLE_LINKEDIN_GUEST_SCRAPER` | on | set `0` to switch a source off |

@@ -97,9 +97,9 @@ def _feeds():
 
 
 def _first_fill_needed():
+    """A new / nearly empty database (fewer than FIRST_FILL_BELOW open jobs): read the big sources in full first."""
     from apps.jobs.models import Job
-    from apps.jobs.remote_boards import min_open_jobs
-    return Job.objects.filter(is_active=True).count() < min_open_jobs()
+    return Job.objects.filter(is_active=True).count() < int(os.environ.get("FIRST_FILL_BELOW", "300"))
 
 
 def _close_stale(days=30):

@@ -7,8 +7,8 @@ Himalayas (https://himalayas.app/api) — allowed on our own site if we: link ba
 Jobicy (https://jobicy.com/api/v2/remote-jobs) — asks for credit with a link to the source and Apply on the original URL.
 
 What we keep: title, company, where applicants may live (shown on the card), seniority, deadline, a short excerpt and
-the apply link. Jobs open to Bangladesh (worldwide or BD listed) come first; if the site still has fewer than
-MIN_OPEN_JOBS open jobs, other remote jobs are added too — their card says which countries they're limited to.
+the apply link. Only jobs open to Bangladesh (worldwide or BD listed) are kept; REMOTE_FILL_FOREIGN=1 also adds other
+remote jobs while the site has fewer than MIN_OPEN_JOBS — their card says which countries they're limited to.
 """
 import html
 import logging
@@ -33,6 +33,12 @@ SENIOR = re.compile(r"\b(senior|sr\.?|lead|principal|staff|head|director|vp|chie
 
 def min_open_jobs():
     return int(os.environ.get("MIN_OPEN_JOBS", "10000"))
+
+
+def fill_with_foreign():
+    """Remote jobs NOT open to Bangladesh ("Remote · United States only") are skipped unless REMOTE_FILL_FOREIGN=1:
+    the site is for Bangladesh, so most jobs must be ones people here can actually get."""
+    return os.environ.get("REMOTE_FILL_FOREIGN", "0") == "1"
 
 
 def _company(name):
@@ -112,7 +118,7 @@ def import_himalayas(max_pages=None, fetch=A.http, sleep=time.sleep, now=None):
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     max_pages = max_pages or int(os.environ.get("HIMALAYAS_PAGES_PER_RUN", "700" if key else "150"))
     delay = 1.1 if key else 2.0
-    fill_others = Job.objects.filter(is_active=True).count() < min_open_jobs()
+    fill_others = fill_with_foreign() and Job.objects.filter(is_active=True).count() < min_open_jobs()
     cursor, page = "", 0
     while page < max_pages:
         if page:
@@ -149,7 +155,7 @@ def import_himalayas(max_pages=None, fetch=A.http, sleep=time.sleep, now=None):
             _save(ext, j.get("companyName"), j.get("title"), where, j.get("applicationLink") or "", posted, deadline,
                   j.get("excerpt") or "", j.get("seniority"), j.get("employmentType") or "", stats, now)
         if not fill_others and stats["created"] and page % 25 == 0:
-            fill_others = Job.objects.filter(is_active=True).count() < min_open_jobs()
+            fill_others = fill_with_foreign() and Job.objects.filter(is_active=True).count() < min_open_jobs()
         cursor = body.get("nextCursor") or ""
         if not jobs or not cursor:
             break
@@ -173,7 +179,7 @@ def import_jobicy(fetch=A.http, now=None):
     if st != 200 or not isinstance(body, dict):
         stats["error"] = f"HTTP {st}"
         return stats
-    fill_others = Job.objects.filter(is_active=True).count() < min_open_jobs()
+    fill_others = fill_with_foreign() and Job.objects.filter(is_active=True).count() < min_open_jobs()
     for j in body.get("jobs") or []:
         geo = html.unescape(str(j.get("jobGeo") or "Anywhere"))
         open_to_bd = bool(OPEN_TO_BD_GEO.search(geo))

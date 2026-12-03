@@ -45,6 +45,7 @@ UA = "SonarhorinJobsBot/1.0 (+https://sonarhorin.com; jobs@sonarhorin.com)"
 SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "workday", "careerpage")
 DIRECT_APPLY = ("greenhouse", "lever")
 FRESHER_MAX_YEARS = 1
+FRESHER_WORDS = re.compile(r"\bfreshers?\b|no (prior )?experience|entry[- ]level|fresh graduates?|0\s*(?:-|to)\s*1\s*years?", re.I)
 BD_RX = re.compile(r"bangladesh|dhaka|chatt?ogram|chittagong|sylhet|khulna|rajshahi|gazipur|narayanganj|\bbd\b", re.I)
 REMOTE_RX = re.compile(r"\bremote\b|anywhere|work from home", re.I)
 EXP_RX = re.compile(r"(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)", re.I)
@@ -472,14 +473,13 @@ def import_company(company, now=None):
                 stats["skipped"] += 1
                 continue
             years = experience_years(text)
-            if years > FRESHER_MAX_YEARS:  # this is a fresher-only site
-                stats["skipped"] += 1
-                continue
+            # every Bangladesh job is kept (the site has a "Fresher only" filter); say "see posting" when unknown
+            stated = years > 0 or bool(FRESHER_WORDS.search(text))
             seen.append(p["external_id"])
             fields = {
                 "title": p["title"][:160], "location": (p["location"] or company.city or "Bangladesh")[:100], "remote": p["remote"],
-                "job_type": _job_type(p["title"], text, p["commitment"]), "majors": infer_majors(p["title"], text)[:120],
-                "experience_max_years": years, "description": text, "requirements": extract_skills(p["title"], text),
+                "job_type": _job_type(p["title"], text, p["commitment"]), "majors": infer_majors(p["title"])[:120],
+                "experience_max_years": years, "experience_stated": stated, "description": text, "requirements": extract_skills(p["title"], text),
                 "apply_channel": channel, "apply_url": p["apply_url"][:200], "source": "import", "source_url": p["apply_url"][:200],
                 "posted_at": p["posted_at"], "is_active": True,
             }
