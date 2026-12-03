@@ -344,3 +344,105 @@ class Overview(APIView):
             "kits": InterviewKit.objects.filter(user=u).count(),
             "practice": PracticeAttempt.objects.filter(kit__user=u).count(),
         })
+
+
+# --------------------------------------------------------------------------- timed mock interview
+def _mock_state(m, question=None):
+    from . import mock
+    out = {"id": m.id, "job_title": m.job_title, "company": m.company, "stage": m.stage, "config": m.config,
+           "progress": {"mcq_done": sum(a["kind"] == "mcq" for a in m.answers),
+                        "mcq_total": min(m.config.get("mcq_count", 0), len(m.mcq_pool)),
+                        "open_done": sum(a["kind"] == "open" for a in m.answers), "open_total": len(m.open_pool)},
+           "kit": m.kit_id, "created_at": m.created_at}
+    if m.stage == "done":
+        out.update(report=m.report, answers=m.answers, score=m.score)
+    elif question is None and m.current:
+        pool = m.mcq_pool if m.stage == "mcq" else m.open_pool
+        q = next((x for x in pool if x["id"] == m.current["id"]), None)
+        if q:
+            out["question"] = mock.public(q, m.stage)
+            out["elapsed"] = round(mock._elapsed(m), 2)
+    if question is not None:
+        out["question"], out["elapsed"] = question, 0
+    return out
+
+
+class MockListCreate(AIThrottled, APIView):
+    """GET → my mock interviews. POST {kit_id} or {job_id | job_title + requirements…, resume_id?} → first question."""
+
+    def get(self, request):
+        from .models import MockInterview
+        return Response([{"id": m.id, "job_title": m.job_title, "company": m.company, "score": m.score, "stage": m.stage,
+                          "created_at": m.created_at} for m in MockInterview.objects.filter(user=request.user)[:30]])
+
+    def post(self, request):
+        import random
+        from . import mock
+        from .models import MockInterview
+        kit = None
+        if request.data.get("kit_id"):
+            kit = get_object_or_404(InterviewKit, pk=request.data["kit_id"], user=request.user)
+            job, title, company, reqs, resp, resume = kit.job, kit.job_title, kit.company, kit.requirements, kit.responsibilities, kit.resume
+        else:
+            try:
+                job, title, company, reqs, resp, resume, _ = _job_payload(request.data, request.user)
+            except UploadError as e:
+                return Response({"detail": str(e)}, status=400)
+        cfg = mock.settings_config()
+        if cfg["open_count"] and kit is None:
+            k, used_ai = services.interview_kit(title, company, reqs, resp, resume.profile if resume else None)
+            kit = InterviewKit.objects.create(user=request.user, resume=resume, job=job, job_title=title, company=company,
+                                              requirements=reqs, responsibilities=resp, kit=k, ai=used_ai)
+        rnd = random.Random()
+        m = MockInterview.objects.create(
+            user=request.user, kit=kit, resume=resume, job=job, job_title=title, company=company,
+            job_text=f"{title}\n{reqs}\n{resp}", config=cfg,
+            mcq_pool=mock.build_mcq_pool(title, company, reqs, resp, rnd) if cfg["mcq_count"] else [],
+            open_pool=mock.build_open_pool(kit.kit, cfg["open_count"], rnd) if kit and cfg["open_count"] else [])
+        if not m.mcq_pool and not m.open_pool:
+            m.delete()
+            return Response({"detail": "The coach is switched off (0 questions) — ask the admin."}, status=400)
+        if not m.mcq_pool:
+            m.stage = "open"
+            m.save(update_fields=["stage"])
+        return Response(_mock_state(m), status=201)  # the clock starts when the candidate asks for the first question
+
+
+class MockDetail(APIView):
+    def get(self, request, pk):
+        from .models import MockInterview
+        return Response(_mock_state(get_object_or_404(MockInterview, pk=pk, user=request.user)))
+
+    def delete(self, request, pk):
+        from .models import MockInterview
+        get_object_or_404(MockInterview, pk=pk, user=request.user).delete()
+        return Response(status=204)
+
+
+class MockAnswer(APIView):
+    """POST {id, choice} (rapid-fire) or {id, text, start_seconds} (interview) → result + the next question / report."""
+
+    def post(self, request, pk):
+        from . import mock
+        from .models import MockInterview
+        with transaction.atomic():
+            m = get_object_or_404(MockInterview.objects.select_for_update(), pk=pk, user=request.user)
+            result, err = mock.answer(m, request.data, m.resume.profile if m.resume_id and m.resume else None)
+            if err:
+                return Response({"detail": err, **_mock_state(m)}, status=409)
+            m.save(update_fields=["answers", "current"])
+        return Response({"result": result, **_mock_state(m)})
+
+
+class MockNext(APIView):
+    """POST → the current question (same clock if already served) or the next one / the report."""
+
+    def post(self, request, pk):
+        from . import mock
+        from .models import MockInterview
+        with transaction.atomic():
+            m = get_object_or_404(MockInterview.objects.select_for_update(), pk=pk, user=request.user)
+            if m.stage == "done" or m.current:
+                return Response(_mock_state(m))
+            q = mock.serve_next(m)
+        return Response(_mock_state(m, q))

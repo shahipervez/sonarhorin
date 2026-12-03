@@ -94,3 +94,4 @@ body.has-announce main{padding-top:36px}
 .cs-preview b{color:var(--ink);font-size:13px}
 .cs-preview .chip{background:var(--lime);color:var(--ink);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
 .cs-preview a{color:var(--green);font-weight:600}
+.cs-num-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cs-num-grid input{width:100%}

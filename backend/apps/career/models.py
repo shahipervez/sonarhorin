@@ -101,3 +101,62 @@ class CoachMessage(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class CoachQuestion(models.Model):
+    """Rapid-fire question bank for the timed mock interview. Admins add / edit / switch off questions in the admin.
+    `skills` (comma separated) ties a question to jobs that mention one of them; empty = asked for any job."""
+
+    AREAS = [(a, a) for a in ("Communication", "Teamwork", "Problem solving", "Customer focus", "Time management",
+                              "Professionalism", "HR & about you", "Behavioral answers", "Skills")]
+    area = models.CharField(max_length=40, choices=AREAS, default="Skills")
+    skills = models.CharField(max_length=200, blank=True, help_text="e.g. excel, spreadsheet — empty means any job")
+    difficulty = models.PositiveSmallIntegerField(default=1, choices=[(1, "Easy"), (2, "Medium"), (3, "Hard")])
+    text = models.CharField(max_length=300)
+    options = models.JSONField(help_text='Exactly 4 answers, e.g. ["A", "B", "C", "D"]')
+    answer_index = models.PositiveSmallIntegerField(help_text="0 = first option … 3 = fourth")
+    explanation = models.CharField(max_length=300, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["area", "difficulty", "id"]
+
+    def __str__(self):
+        return self.text[:80]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if not isinstance(self.options, list) or len(self.options) != 4 or not all(isinstance(o, str) and o.strip() for o in self.options):
+            raise ValidationError({"options": "Give exactly 4 non-empty answers."})
+        if self.answer_index > 3:
+            raise ValidationError({"answer_index": "Use 0, 1, 2 or 3."})
+
+
+class MockInterview(models.Model):
+    """One timed mock interview: round 1 rapid-fire (seconds per question), round 2 spoken/typed answers that must
+    start within a few seconds. Questions are served one at a time so the server can check the time."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mock_interviews")
+    kit = models.ForeignKey(InterviewKit, on_delete=models.SET_NULL, null=True, blank=True, related_name="mocks")
+    resume = models.ForeignKey(Resume, on_delete=models.SET_NULL, null=True, blank=True)
+    job = models.ForeignKey("jobs.Job", on_delete=models.SET_NULL, null=True, blank=True)
+    job_title = models.CharField(max_length=160)
+    company = models.CharField(max_length=140, blank=True)
+    job_text = models.TextField(blank=True)
+    config = models.JSONField(default=dict)
+    mcq_pool = models.JSONField(default=list)
+    open_pool = models.JSONField(default=list)
+    stage = models.CharField(max_length=8, default="mcq")  # mcq → open → done
+    current = models.JSONField(default=dict, blank=True)
+    answers = models.JSONField(default=list, blank=True)
+    report = models.JSONField(default=dict, blank=True)
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.job_title} · {self.score if self.score is not None else 'in progress'}"

@@ -16,4 +16,8 @@ urlpatterns = [
     path("kits/<int:pk>/", views.KitDetail.as_view()),
     path("kits/<int:pk>/practice/", views.Practice.as_view()),
     path("kits/<int:pk>/chat/", views.CoachChat.as_view()),
+    path("mock/", views.MockListCreate.as_view()),
+    path("mock/<int:pk>/", views.MockDetail.as_view()),
+    path("mock/<int:pk>/answer/", views.MockAnswer.as_view()),
+    path("mock/<int:pk>/next/", views.MockNext.as_view()),
 ]

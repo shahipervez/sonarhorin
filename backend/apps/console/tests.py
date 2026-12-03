@@ -120,3 +120,37 @@ class ThemeTests(APITestCase):
         self.client.force_authenticate(None)
         t = self.client.get("/api/console/site/").json()["theme"]
         self.assertEqual((t["primary"], t["background"], t["scPink"]), ("#0A66C2", "#F4F8FB", "#123456"))
+
+
+class CoachSettingsTests(APITestCase):
+    def test_admin_sets_coach_timing_within_limits(self):
+        admin = User.objects.create_user(email="a2@x.com", password="Adm1n!pass#", full_name="A", is_staff=True)
+        self.client.force_authenticate(admin)
+        ok = self.client.patch("/api/console/admin/settings/", {"coach_mcq_seconds": 6, "coach_answer_seconds": 90}, format="json")
+        self.assertEqual((ok.status_code, ok.json()["coach_mcq_seconds"]), (200, 6))
+        self.assertEqual(self.client.patch("/api/console/admin/settings/", {"coach_mcq_seconds": 0}, format="json").status_code, 400)
+
+
+class DjangoAdminTests(APITestCase):
+    def test_every_admin_page_opens_and_colours_save(self):
+        from django.urls import reverse
+        from django.contrib import admin as dj_admin
+        from .models import SiteSettings
+        admin = User.objects.create_superuser(email="root@x.com", password="Adm1n!pass#", full_name="Root")
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        for model in dj_admin.site._registry:
+            url = reverse(f"admin:{model._meta.app_label}_{model._meta.model_name}_changelist")
+            r = self.client.get(url, follow=True)
+            self.assertEqual(r.status_code, 200, url)
+        s = SiteSettings.get()
+        url = reverse("admin:console_sitesettings_change", args=[s.pk])
+        data = {"primary_color": "#006A4E", "secondary_color": "#6B4EFF", "accent_color": "#FFC23D", "t_background": "#F6FAF7",
+                "announcement": "", "announcement_link": "", "allow_employer_signup": "on", "review_employer_jobs": "on",
+                "coach_mcq_seconds": 5, "coach_mcq_count": 8, "coach_think_seconds": 4, "coach_answer_seconds": 60, "coach_open_count": 3}
+        r = self.client.post(url, data)
+        self.assertEqual(r.status_code, 302, r.content[:3000])
+        s.refresh_from_db()
+        self.assertEqual((s.primary_color, s.theme.get("background"), s.coach_mcq_seconds), ("#006A4E", "#F6FAF7", 5))
+        bad = self.client.post(url, {**data, "t_background": "red;}"})
+        self.assertEqual(bad.status_code, 200)  # form error, nothing saved

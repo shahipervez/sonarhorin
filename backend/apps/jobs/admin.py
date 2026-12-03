@@ -1,10 +1,11 @@
 from django.contrib import admin
 
 from .models import AutoApplySettings, Company, Job, JobApplication, JobFeed
+from unfold.admin import ModelAdmin
 
 
 @admin.register(Company)
-class CompanyAdmin(admin.ModelAdmin):
+class CompanyAdmin(ModelAdmin):
     list_display = ["name", "city", "industry", "featured", "is_partner", "ats", "ats_slug", "auto_import", "one_click", "last_imported_at", "import_error"]
     list_editable = ["featured"]
     list_filter = ["featured", "is_partner", "ats", "auto_import", "city"]
@@ -56,7 +57,7 @@ class CompanyAdmin(admin.ModelAdmin):
 
 
 @admin.register(Job)
-class JobAdmin(admin.ModelAdmin):
+class JobAdmin(ModelAdmin):
     list_display = ["title", "company", "location", "job_type", "apply_channel", "experience_max_years", "deadline", "source", "is_active"]
     list_filter = ["apply_channel", "job_type", "source", "is_active", "company__is_partner"]
     search_fields = ["title", "company__name", "description"]
@@ -64,7 +65,7 @@ class JobAdmin(admin.ModelAdmin):
 
 
 @admin.register(JobApplication)
-class JobApplicationAdmin(admin.ModelAdmin):
+class JobApplicationAdmin(ModelAdmin):
     list_display = ["user", "job", "channel", "status", "auto", "created_at", "sent_at"]
     list_filter = ["channel", "status", "auto"]
     search_fields = ["user__email", "job__title", "job__company__name"]
@@ -73,13 +74,13 @@ class JobApplicationAdmin(admin.ModelAdmin):
 
 
 @admin.register(AutoApplySettings)
-class AutoApplySettingsAdmin(admin.ModelAdmin):
+class AutoApplySettingsAdmin(ModelAdmin):
     list_display = ["user", "enabled", "max_per_day", "channels", "last_run"]
     list_filter = ["enabled"]
 
 
 @admin.register(JobFeed)
-class JobFeedAdmin(admin.ModelAdmin):
+class JobFeedAdmin(ModelAdmin):
     list_display = ["name", "url", "enabled", "permission_confirmed", "last_run", "last_stats", "last_error"]
     list_filter = ["enabled", "permission_confirmed"]
     readonly_fields = ["last_run", "last_stats", "last_error"]

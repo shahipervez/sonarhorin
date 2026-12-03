@@ -203,3 +203,70 @@ RESPONSIBILITIES:
         self.assertEqual(c["skills"][0], "Power BI")
         self.assertIn("Made a Power BI dashboard for my thesis data", c["projects"][0]["bullets"])
         self.assertEqual(c["cover_letter"], "Hi")
+
+
+class MockInterviewTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        from django.core.cache import cache
+        cache.clear()
+        self.u = get_user_model().objects.create_user(email="mi@x.com", password="Pass!word123", full_name="Mim")
+        self.c = APIClient()
+        self.c.force_authenticate(self.u)
+        self.job = {"job_title": "Junior Data Analyst", "company": "Dhaka Co",
+                    "requirements": "- Excel and SQL\n- Power BI dashboards\n- Good communication",
+                    "responsibilities": "- Prepare weekly sales reports for the management team\n- Clean data from the CRM and fix errors"}
+
+    def test_full_timed_round(self):
+        from unittest import mock as um
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import MockInterview
+        r = self.c.post("/api/career/mock/", self.job, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        d = r.json()
+        self.assertNotIn("question", d)  # clock starts only when the first question is requested
+        nxt = lambda: self.c.post(f"/api/career/mock/{d['id']}/next/").json()
+        d = nxt()
+        self.assertEqual(nxt()["question"]["id"], d["question"]["id"])  # asking again doesn't skip or reset
+        self.assertEqual((d["stage"], d["config"]["mcq_seconds"], d["config"]["think_seconds"]), ("mcq", 4, 4))
+        self.assertNotIn("answer", d["question"])  # never leak the correct option
+        self.assertEqual(d["question"]["area"], "Know the job")
+        m = MockInterview.objects.get(pk=d["id"])
+        self.assertTrue(any(q["area"] == "Skills" and "SQL" in q["text"] or "Excel" in q["text"] for q in m.mcq_pool))
+        n, first = 0, True
+        while d["stage"] == "mcq":
+            m.refresh_from_db()
+            right = next(q for q in m.mcq_pool if q["id"] == d["question"]["id"])["answer"]
+            if first:  # too slow → counts as timed out even with the right choice
+                MockInterview.objects.filter(pk=m.pk).update(current={**m.current, "served_at": (timezone.now() - timedelta(seconds=9)).isoformat()})
+            d = self.c.post(f"/api/career/mock/{m.pk}/answer/", {"id": d["question"]["id"], "choice": right}, format="json").json()
+            self.assertEqual(d["result"]["timeout"], first)
+            d = nxt()
+            first, n = False, n + 1
+        self.assertEqual(n, 8)
+        stale = self.c.post(f"/api/career/mock/{m.pk}/answer/", {"id": "j0", "choice": 0}, format="json")
+        self.assertEqual(stale.status_code, 409)
+        answers = ["I used Excel and SQL in my final-year project to build a weekly sales report. I cleaned the data, "
+                   "wrote the queries and the report cut preparation time by 40 percent for my team.", "", "uh"]
+        for i, text in enumerate(answers):
+            self.assertEqual(d["question"]["kind"], "open")
+            self.c.post(f"/api/career/mock/{m.pk}/answer/", {"id": d["question"]["id"], "text": text,
+                                                             "start_seconds": 2 if i == 0 else 7}, format="json")
+            d = nxt()
+        self.assertEqual(d["stage"], "done")
+        rep = d["report"]
+        self.assertEqual(rep["mcq"]["correct"], 7)
+        self.assertEqual(rep["mcq"]["timeouts"], 1)
+        self.assertTrue(0 < rep["overall"] < 100)
+        self.assertTrue(rep["practice"])
+        self.assertIn("Speed", [a["area"] for a in rep["areas"]])
+        self.assertEqual(self.c.get("/api/career/mock/").json()[0]["score"], rep["overall"])
+
+    def test_admin_timing_applies(self):
+        from apps.console.models import SiteSettings
+        s = SiteSettings.get(); s.coach_mcq_seconds = 10; s.coach_open_count = 0; s.coach_mcq_count = 2; s.save()
+        d = self.c.post("/api/career/mock/", self.job, format="json").json()
+        self.assertEqual(d["config"]["mcq_seconds"], 10)
+        self.assertEqual(d["progress"]["open_total"], 0)

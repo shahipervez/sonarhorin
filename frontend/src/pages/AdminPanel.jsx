@@ -239,6 +239,14 @@ function Settings() {
         <h2 className="cs-h2" style={{ marginTop: 16 }}>Employers</h2>
         <label className="cs-check"><input type="checkbox" checked={f.allow_employer_signup} onChange={set("allow_employer_signup")} /> Allow new employer sign-ups</label>
         <label className="cs-check"><input type="checkbox" checked={f.review_employer_jobs} onChange={set("review_employer_jobs")} /> Review every new employer job before it goes live (recommended)</label>
+        <h2 className="cs-h2" style={{ marginTop: 16 }}>Interview Coach timing</h2>
+        <div className="cs-num-grid">
+          {[["coach_mcq_seconds", "Rapid-fire seconds / question", 2, 60], ["coach_mcq_count", "Rapid-fire questions", 0, 20],
+            ["coach_think_seconds", "Seconds to start answering", 2, 60], ["coach_answer_seconds", "Seconds to answer", 15, 300],
+            ["coach_open_count", "Interview questions", 0, 8]].map(([k, l, min, max]) => (
+            <label key={k}>{l}<input type="number" min={min} max={max} value={f[k] ?? ""} onChange={set(k)} /></label>
+          ))}
+        </div>
         <div className="cs-preview">
           <b>Preview</b>
           <button type="button" className="btn btn-ink sm">Apply now</button>

@@ -22,6 +22,9 @@ if not DEBUG and (SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 40):
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
+    "unfold",  # modern admin theme — must come before django.contrib.admin
+    "unfold.contrib.filters",
+    "unfold.contrib.forms",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -67,7 +70,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -217,3 +220,67 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60 * 24)))  # 24 h
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Sonarhorin Apply <apply@sonarhorin.com>")
+
+
+# --------------------------------------------------------------------------- Django admin (Unfold theme)
+from django.urls import reverse_lazy  # noqa: E402
+
+
+def _nav(title, icon, name, **kw):
+    return {"title": title, "icon": icon, "link": reverse_lazy(name), **kw}
+
+
+LOGIN_REDIRECT_URL = "/admin/"  # only Django admin uses session login; the website uses JWT
+
+UNFOLD = {
+    "SITE_TITLE": "Sonarhorin Admin",
+    "SITE_HEADER": "Sonarhorin",
+    "SITE_SUBHEADER": "Control centre",
+    "SITE_SYMBOL": "work",
+    "SITE_URL": SITE_URL,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "ENVIRONMENT": "apps.console.admin_dashboard.environment_callback",
+    "DASHBOARD_CALLBACK": "apps.console.admin_dashboard.dashboard_callback",
+    "COLORS": {
+        "primary": {"50": "#F3F0FF", "100": "#E9E3FF", "200": "#D4CAFF", "300": "#B6A4FF", "400": "#9479FF", "500": "#6B4EFF",
+                    "600": "#5A38F0", "700": "#4B2FD6", "800": "#3E27AE", "900": "#33228A", "950": "#1F1454"},
+    },
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": True,
+        "navigation": [
+            {"title": "Overview", "items": [
+                _nav("Dashboard", "space_dashboard", "admin:index"),
+                {"title": "Open the website", "icon": "open_in_new", "link": SITE_URL},
+                {"title": "Admin panel (website)", "icon": "admin_panel_settings", "link": SITE_URL.rstrip("/") + "/admin-panel"},
+            ]},
+            {"title": "Jobs", "separator": True, "items": [
+                _nav("Jobs", "work", "admin:jobs_job_changelist"),
+                _nav("Companies", "apartment", "admin:jobs_company_changelist"),
+                _nav("Applications", "send", "admin:jobs_jobapplication_changelist"),
+                _nav("Job feeds", "rss_feed", "admin:jobs_jobfeed_changelist"),
+            ]},
+            {"title": "People", "separator": True, "items": [
+                _nav("Users", "group", "admin:accounts_user_changelist"),
+                _nav("Employers to verify", "verified_user", "admin:console_employerprofile_changelist"),
+                _nav("Roles & groups", "shield_person", "admin:auth_group_changelist"),
+            ]},
+            {"title": "Career AI", "separator": True, "items": [
+                _nav("Rapid-fire questions", "quiz", "admin:career_coachquestion_changelist"),
+                _nav("Mock interviews", "timer", "admin:career_mockinterview_changelist"),
+                _nav("Interview kits", "record_voice_over", "admin:career_interviewkit_changelist"),
+                _nav("Tailored CVs", "description", "admin:career_tailoredresume_changelist"),
+            ]},
+            {"title": "Learning & community", "separator": True, "items": [
+                _nav("Test questions", "checklist", "admin:assessments_question_changelist"),
+                _nav("Programs", "school", "admin:programs_program_changelist"),
+                _nav("Success stories", "auto_stories", "admin:stories_successstory_changelist"),
+                _nav("Startup pitches", "rocket_launch", "admin:startups_pitch_changelist"),
+            ]},
+            {"title": "Site", "separator": True, "items": [
+                _nav("Colours & settings", "palette", "admin:console_sitesettings_changelist"),
+            ]},
+        ],
+    },
+}

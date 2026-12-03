@@ -3,6 +3,7 @@ import re
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -45,6 +46,17 @@ class SiteSettings(models.Model):
     announcement_link = models.URLField(blank=True)
     allow_employer_signup = models.BooleanField(default=True)
     review_employer_jobs = models.BooleanField(default=True, help_text="New jobs from employers wait for an admin before going live.")
+    # Interview Coach — timed mock interview
+    coach_mcq_seconds = models.PositiveSmallIntegerField("Rapid-fire: seconds per question", default=4,
+                                                         validators=[MinValueValidator(2), MaxValueValidator(60)])
+    coach_mcq_count = models.PositiveSmallIntegerField("Rapid-fire: questions", default=8,
+                                                       validators=[MinValueValidator(0), MaxValueValidator(20)])
+    coach_think_seconds = models.PositiveSmallIntegerField("Interview: seconds to start answering", default=4,
+                                                           validators=[MinValueValidator(2), MaxValueValidator(60)])
+    coach_answer_seconds = models.PositiveSmallIntegerField("Interview: seconds to answer", default=60,
+                                                            validators=[MinValueValidator(15), MaxValueValidator(300)])
+    coach_open_count = models.PositiveSmallIntegerField("Interview: questions", default=3,
+                                                        validators=[MinValueValidator(0), MaxValueValidator(8)])
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -53,6 +65,9 @@ class SiteSettings(models.Model):
     def save(self, *a, **kw):
         self.pk = 1
         super().save(*a, **kw)
+
+    def __str__(self):
+        return "Site settings"
 
     @classmethod
     def get(cls):

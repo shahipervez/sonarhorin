@@ -33,6 +33,8 @@ def merged_theme(s):
 def site_payload(s):
     return {"primary_color": s.primary_color, "secondary_color": s.secondary_color, "accent_color": s.accent_color,
             "theme": merged_theme(s),
+            "coach": {"mcq_seconds": s.coach_mcq_seconds, "mcq_count": s.coach_mcq_count, "think_seconds": s.coach_think_seconds,
+                      "answer_seconds": s.coach_answer_seconds, "open_count": s.coach_open_count},
             "announcement": s.announcement, "announcement_link": s.announcement_link,
             "allow_employer_signup": s.allow_employer_signup}
 
@@ -334,6 +336,27 @@ class AdminEmployers(APIView):
                          for p in qs[:200]])
 
 
+def approve_employer(p, c=None):
+    """Verify an employer: link the account to its company (found by name or created). Used by the API and Django admin."""
+    if c is None:
+        c = Company.objects.filter(name__iexact=p.company_name).first()
+        if not c:
+            base = slugify(p.company_name)[:150] or "company"
+            slug, n = base, 2
+            while Company.objects.filter(slug=slug).exists():
+                slug, n = f"{base}-{n}", n + 1
+            c = Company.objects.create(name=p.company_name, slug=slug, website=p.company_website)
+    c.verified = True
+    c.save(update_fields=["verified"])
+    c.employer_users.add(p.user)
+    p.company, p.status, p.note, p.reviewed_at = c, "approved", "", timezone.now()
+    p.save()
+    if not p.user.is_employer:
+        p.user.is_employer = True
+        p.user.save(update_fields=["is_employer"])
+    return c
+
+
 class AdminEmployerAction(APIView):
     """POST approve {company_id?} → links the account to that company (or creates it) · reject {note}."""
 
@@ -348,25 +371,8 @@ class AdminEmployerAction(APIView):
             return Response({"id": p.id, "status": p.status})
         if action != "approve":
             return Response({"detail": "Unknown action."}, status=400)
-        c = None
-        if request.data.get("company_id"):
-            c = get_object_or_404(Company, pk=request.data["company_id"])
-        else:
-            c = Company.objects.filter(name__iexact=p.company_name).first()
-            if not c:
-                base = slugify(p.company_name)[:150] or "company"
-                slug, n = base, 2
-                while Company.objects.filter(slug=slug).exists():
-                    slug, n = f"{base}-{n}", n + 1
-                c = Company.objects.create(name=p.company_name, slug=slug, website=p.company_website)
-        c.verified = True
-        c.save(update_fields=["verified"])
-        c.employer_users.add(p.user)
-        p.company, p.status, p.note, p.reviewed_at = c, "approved", "", timezone.now()
-        p.save()
-        if not p.user.is_employer:
-            p.user.is_employer = True
-            p.user.save(update_fields=["is_employer"])
+        c = get_object_or_404(Company, pk=request.data["company_id"]) if request.data.get("company_id") else None
+        c = approve_employer(p, c)
         return Response({"id": p.id, "status": p.status, "company": c.name})
 
 
@@ -395,7 +401,8 @@ class AdminReviewJob(APIView):
 
 class AdminSettings(APIView):
     permission_classes = [IsStaff]
-    FIELDS = ["primary_color", "secondary_color", "accent_color", "announcement", "announcement_link", "allow_employer_signup", "review_employer_jobs"]
+    FIELDS = ["primary_color", "secondary_color", "accent_color", "announcement", "announcement_link", "allow_employer_signup", "review_employer_jobs",
+              "coach_mcq_seconds", "coach_mcq_count", "coach_think_seconds", "coach_answer_seconds", "coach_open_count"]
 
     def _out(self, s):
         return {**{k: getattr(s, k) for k in self.FIELDS}, "theme": merged_theme(s)}
@@ -418,7 +425,16 @@ class AdminSettings(APIView):
         for k in self.FIELDS:
             if k in request.data:
                 v = request.data[k]
-                setattr(s, k, bool(v) if isinstance(getattr(s, k), bool) else str(v or "").strip())
+                cur = getattr(s, k)
+                if isinstance(cur, bool):
+                    setattr(s, k, bool(v))
+                elif isinstance(cur, int):
+                    try:
+                        setattr(s, k, int(v))
+                    except (TypeError, ValueError):
+                        return Response({k: ["Enter a whole number."]}, status=400)
+                else:
+                    setattr(s, k, str(v or "").strip())
         try:
             s.full_clean()
         except Exception as e:

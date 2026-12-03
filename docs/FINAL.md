@@ -46,6 +46,24 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 * **Forgot password**: `/forgot-password` emails a one-time link (24 h, dies once used) → `/reset-password/<uid>/<token>`; all other sessions are signed out. The answer never reveals whether an email has an account; 8 requests/hour per IP.
 * Server checks every role on every request; Django admin is staff-only; refresh token lives only in an HttpOnly cookie.
 
+### Interview Coach — timed mock interview (`/coach` → ⏱ Timed mock interview)
+* **Round 1 · rapid-fire:** 8 multiple-choice questions, **4 seconds each** — built from the job itself (its real requirements and
+  duties), the job's skills (Excel, SQL, accounting, marketing, networking …) and interview judgement. Right answer → the next
+  one is harder; wrong → easier. Options are shuffled for every candidate; keys 1–4 work.
+* **Round 2 · interview:** 3 open questions from the job's interview kit. Start speaking (mic) or typing **within 4 seconds**,
+  then 60 seconds to answer. Each answer is scored (STAR, specifics, numbers; Claude if `ANTHROPIC_API_KEY` is set).
+* **Report:** overall score (40 % rapid-fire + 60 % interview), score per area (incl. Speed), **"Practise these next"** with a
+  concrete tip per weak area, and a review of every question with the correct answer / a stronger answer.
+* The server times every question (a reload never buys time). Admin changes the seconds and question counts in
+  Django admin → Colours & settings, or Admin panel → Site settings; the question bank in Django admin → **Rapid-fire questions**.
+
+### Django admin — control centre (`/admin/`)
+Unfold theme: dashboard (open jobs, users, applications, mock interviews, 14-day chart, what needs you today, shortcuts),
+sidebar by section, search, dark mode. Everything is editable there: jobs, companies (import now, fetch logo), users
+(role badges, block, password-reset link), employer verification (one click), **all site colours with colour pickers**,
+announcement, coach timing, rapid-fire questions (four answer boxes + "correct answer"), mock-interview results, programs,
+stories, pitches.
+
 ### Other pages
 Internships (Rafi's story), Startup, Interview Coach (voice), Network (posts, likes, comments, live chat, messages), Quick Test, AI Interview, Efficiency Test, Certificates + public verify page, Programs.
 
@@ -120,7 +138,7 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 ---
 
 ## 4. Tests
-* Backend: `cd backend && python manage.py test` → **107 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
+* Backend: `cd backend && python manage.py test` → **112 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
 * Frontend: `cd frontend && npm run build`.
 
 ## 5. Not done yet
