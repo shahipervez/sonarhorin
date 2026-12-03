@@ -286,3 +286,47 @@ class RemoteBoardsTests(TestCase):
         from .remote_boards import import_himalayas
         s = import_himalayas(fetch=lambda url, **kw: (429, ""), sleep=lambda s: None)
         self.assertIn("429", s["error"])
+
+
+class RealDataShapeTests(TestCase):
+    """Shapes taken from the live sites on 3 Dec 2026 (title + JSON-LD of a real NextJobz page, a Himalayas API row)."""
+
+    def test_real_nextjobz_page(self):
+        import os
+        from .nextjobz import parse_job_page
+        page = open(os.path.join(os.path.dirname(__file__), "fixtures", "nextjobz_job_page.html")).read()
+        i = parse_job_page(page)
+        self.assertEqual((i["title"], i["company"], i["location"]), ("Assistant Manager (Production- Biscuit)", "Akij Bakers Ltd", "Gazipur (Tongi)"))
+        self.assertEqual((i["years"], i["stated"], i["job_type"], str(i["deadline"])), (7, True, "full_time", "2026-12-11"))
+        self.assertIn("Bakery", i["skills"])
+        self.assertEqual(i["majors"], "")  # nothing invented from the long description
+
+    def test_himalayas_string_location_restrictions(self):
+        import os
+        from unittest import mock
+        from .models import Job
+        from .remote_boards import import_himalayas
+        row = {"title": "Art Director", "companyName": "Precision Medicine Group", "locationRestrictions": ["United States"],
+               "seniority": ["Director"], "applicationLink": "https://himalayas.app/companies/p/jobs/art?utm_source=api",
+               "guid": "https://himalayas.app/companies/p/jobs/art", "pubDate": 1796266336, "expiryDate": 1801450332,
+               "excerpt": "Art Director", "employmentType": "Full Time"}
+        bd = {**row, "title": "Support Agent", "locationRestrictions": ["Bangladesh", "India"], "guid": "https://himalayas.app/companies/p/jobs/sa",
+              "applicationLink": "https://himalayas.app/companies/p/jobs/sa?utm_source=api", "seniority": ["Entry-level"]}
+        with mock.patch.dict(os.environ, {"MIN_OPEN_JOBS": "0"}):
+            s = import_himalayas(fetch=lambda u, **k: (200, {"jobs": [row, bd], "nextCursor": ""}), sleep=lambda s: None)
+        self.assertEqual(s["created"], 1)
+        j = Job.objects.get()
+        self.assertEqual((j.title, j.location), ("Support Agent", "Remote · Bangladesh, India"))
+
+    def test_first_fill_and_stale_close(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from . import scheduler
+        from .models import Job
+        self.assertTrue(scheduler._first_fill_needed())
+        c = Company.objects.create(name="LI Co")
+        old = Job.objects.create(company=c, title="Old", source_url="https://www.linkedin.com/jobs/view/1", posted_at=timezone.now() - timedelta(days=40))
+        new = Job.objects.create(company=c, title="New", source_url="https://www.linkedin.com/jobs/view/2")
+        self.assertEqual(scheduler._close_stale()["closed"], 1)
+        old.refresh_from_db(); new.refresh_from_db()
+        self.assertEqual((old.is_active, new.is_active), (False, True))

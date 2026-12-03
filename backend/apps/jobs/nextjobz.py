@@ -105,18 +105,24 @@ def parse_job_page(page_html):
     if m := (TITLE_RX.match(raw_title) or TITLE2_RX.match(raw_title)):
         title = title or m["title"].strip()
         company = company or m["company"].strip()
-        loc = loc or (m.groupdict().get("loc") or "").strip()
+        loc = (m.groupdict().get("loc") or "").strip() or loc  # "Gazipur (Tongi)" reads better than "Gazipur, BD"
     if not title or not company:
         return None
-    text = A._text(page_html)
+    # the job's own text (JSON-LD description) — the full page also holds other jobs in sidebars
+    text = A._text(ld["description"]) if ld.get("description") else A._text(page_html)
     years, stated = _experience(text, ld)
     from .scraper import extract_skills, infer_majors
+    own_skills = [s.strip() for s in str(ld.get("skills") or "").split(",") if 1 < len(s.strip()) <= 40]
+    etype = " ".join(ld["employmentType"]) if isinstance(ld.get("employmentType"), list) else str(ld.get("employmentType") or "")
+    etype = etype.lower().replace("_", " ")
+    job_type = ("internship" if "intern" in etype else "part_time" if "part" in etype else "full_time" if "full" in etype
+                else A._job_type(title, text, etype))
     return {
         "title": html.unescape(title)[:160], "company": html.unescape(company)[:140], "location": (loc or "Bangladesh")[:100],
         "deadline": _deadline(text, ld), "years": years, "stated": stated,
         "posted": A._date(ld["datePosted"]) if ld.get("datePosted") else None,
-        "skills": extract_skills(title, text)[:12], "majors": infer_majors(title, text)[:120],
-        "job_type": A._job_type(title, text, json.dumps(ld.get("employmentType", ""))),
+        "skills": (own_skills or extract_skills(title, text))[:12], "majors": infer_majors(title)[:120],  # title only — descriptions mention unrelated words
+        "job_type": job_type, "category_hint": str(ld.get("occupationalCategory") or "")[:80],
     }
 
 

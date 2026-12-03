@@ -156,7 +156,9 @@ LOGIN_MAX_FAILS = 5          # per email + per IP …
 LOGIN_LOCK_MINUTES = 15      # … then locked for this long
 TRUST_X_FORWARDED_FOR = env_bool("TRUST_X_FORWARDED_FOR", False)
 
-CORS_ALLOW_ALL_ORIGINS = True
+# The frontend calls the API through the same-origin /api proxy (Vercel / Vite), so CORS is only for listed origins.
+# Allowing every origin together with credentials would let any website use a visitor's session.
+CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS

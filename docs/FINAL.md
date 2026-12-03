@@ -1,0 +1,124 @@
+# Sonarhorin — final version (v1.0)
+
+Everything built so far, how to run it, and what happens to the jobs when you deploy.
+
+---
+
+## 1. What the site has
+
+### Jobs
+| Feature | Where |
+|---|---|
+| Jobs list: 60 per page, **Show more** button, total count, **All jobs / Fresher only (0–1 yr)** toggle | `/jobs` |
+| **Discover jobs by category**: 37 categories with real counts, division chips (Dhaka … Mymensingh + 🌍 Remote), live stats (live jobs, companies hiring, new in 24 h) | `/jobs` |
+| Galaxies on the home page show real per-category counts; **Garments Industry** and **Agriculture** catch factory / agro jobs by employer industry too | `/` |
+| Every card: real company logo (downloaded from the company's own website or uploaded by the verified employer, otherwise initials), "via NextJobz / Himalayas / Jobicy / LinkedIn", **Apply on …** opens the original posting | `/jobs` |
+| Never shows invented info: no guessed salaries, deadlines, skills or "no experience needed" when the posting doesn't say | everywhere |
+
+### Job sources (all automatic)
+| Source | What | How often | Rule we follow |
+|---|---|---|---|
+| **NextJobz** | Every Bangladeshi job in its public sitemap (**1,541 jobs on 3 Dec 2026**) | first run: all; then every hour | robots.txt checked every run, ≥ 1.5 s between pages, facts only + link back, closed when it leaves the sitemap |
+| **Himalayas** API | Remote jobs (120,451 in the feed) — Bangladesh-open first, then others labelled e.g. "Remote · United States only" until the site has 10,000 open jobs | every 6 h | "via Himalayas", Apply link unchanged, expired jobs removed |
+| **Jobicy** API | Remote jobs | every 6 h | credit + original Apply URL |
+| **Company career pages / ATS** (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Recruitee, Workday, JobPosting pages) | 248 companies incl. Bondstein Technologies and Bolstar (SmartRecruiters) | every hour | public APIs / schema.org data |
+| **LinkedIn** guest search | Bangladesh jobs | scheduler | `ENABLE_LINKEDIN_GUEST_SCRAPER=0` turns it off; jobs closed after 30 days |
+| **Employers on Sonarhorin** | Jobs posted in the employer panel | live after admin review | — |
+| **Permitted feeds** (`JobFeed` in Django admin) | Any RSS/Atom/JSON feed a site gives you permission for | every hour | only with "permission confirmed" ticked |
+
+**Bdjobs is not imported.** `jobs.bdjobs.com/robots.txt` says `User-agent: * Disallow: /` (only Google, Bing, Yahoo, Facebook may crawl) and Bdjobs has no public API. Using Firecrawl or any other tool doesn't change that. When Bdjobs gives you a feed (partnership), add it under **Django admin → Job feeds**, tick *permission confirmed*, and every Bdjobs job flows in automatically. Until then each category links out to Bdjobs and LinkedIn.
+
+### CV Studio (Jobsuit-style tailoring) — `/studio`
+* **Job match %** per requirement (✓ / ◐ / ✗) with the CV line that proves it, before → after.
+* **Fix gaps**: asks "Have you used Power BI?" — only your "yes" (+ your own one line) adds it; optional "also add to my master CV".
+* **✨ Improve** any bullet: stronger versions; never adds numbers or tools that aren't in your CV.
+* Section scores with fixes, 8 ATS checks, cover letter, PDF export.
+
+### Accounts, roles and panels
+| Role | Sign up | Lands on |
+|---|---|---|
+| Job seeker | Register → "I'm looking for a job" (phone) | `/me` |
+| Employer | Register → "I'm hiring" (company, work email) → admin verifies | `/employer` |
+| Admin | `python manage.py createsuperuser` | `/admin-panel` |
+
+* **Employer panel**: overview, post / edit / close / delete jobs, applicants pipeline (shortlist → interview → hired / not selected), company page (about, website, HR email), brand colour, official logo upload.
+* **Admin dashboard**: users / jobs / applications stats + 14-day charts, jobs by source, review queue (verify employers, approve jobs), users (search, block), site settings (brand colours, announcement bar, employer sign-up on/off, job review on/off), job import status + run now.
+* Server checks every role on every request; Django admin is staff-only; refresh token lives only in an HttpOnly cookie.
+
+### Other pages
+Internships (Rafi's story), Startup, Interview Coach (voice), Network (posts, likes, comments, live chat, messages), Quick Test, AI Interview, Efficiency Test, Certificates + public verify page, Programs.
+
+### Portfolio website builder — `/portfolio` (English only)
+* Professional: **Harvard CV**, **Corporate** (big-company staff profile), Editorial, Developer.
+* Creative: Bold, Galaxy, Bento, Magazine, Neo-brutal, Story.
+* **✨ Design it for me** (describe the site → template + colour) and **🎲 Surprise me**.
+
+---
+
+## 2. Run it on your computer
+
+```bash
+# backend
+cd backend
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py createsuperuser                        # your admin account
+python manage.py runserver                              # http://127.0.0.1:8000
+
+# frontend (second terminal)
+cd frontend
+npm install
+npm run dev                                             # http://localhost:5173  (/api is proxied to :8000)
+```
+
+**Jobs come by themselves**: about 10 seconds after the backend starts, the scheduler sees the database is empty and fills it — NextJobz first (all ~1,500 jobs, ≈ 40 min because it waits 1.5 s between pages), then Himalayas/Jobicy, then company career pages. You can also run them by hand:
+
+```bash
+python manage.py import_nextjobz              # every job in the NextJobz sitemap
+python manage.py import_remote_jobs --pages 600
+python manage.py import_ats_jobs              # company career pages / ATS boards (248 companies)
+python manage.py fetch_logos                  # real logos from company websites
+```
+
+---
+
+## 3. Deploy (Fly.io backend + Vercel frontend)
+
+```bash
+cd backend
+fly volumes create sonarhorin_data --region sin --size 1     # once — the database lives here
+fly secrets set DJANGO_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(50))')"
+fly secrets set ANTHROPIC_API_KEY=...      # optional: Claude for CV tailoring, ✨ Improve, Design-for-me
+fly secrets set HIMALAYAS_API_KEY=...      # optional: free key, 10,000 requests/day → faster remote-job fill
+fly deploy                                  # runs migrations on start; the scheduler then fills the jobs
+fly ssh console -C "python manage.py createsuperuser"
+```
+
+Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/api/*` to `https://sonarhorin-backend.fly.dev`, so the login cookie is first-party. If your Vercel domain changes, update `CORS_ALLOWED_ORIGINS` in `backend/fly.toml`.
+
+**After deploy, check** (log in as admin → `/admin-panel` → *Job imports*): NextJobz `created` climbs to ~1,500 within the first hour; Himalayas adds remote jobs; *Overview → Live jobs* passes 10,000 after the first few cycles (faster with `HIMALAYAS_API_KEY`).
+
+### Environment variables
+| Name | Default | What |
+|---|---|---|
+| `SQLITE_PATH` | `db.sqlite3` | `/data/db.sqlite3` on Fly (persistent volume) |
+| `DJANGO_SECRET_KEY` | dev key | set a real one in production |
+| `CORS_ALLOWED_ORIGINS` | localhost | your frontend domains |
+| `MIN_OPEN_JOBS` | 10000 | below this the site keeps filling (first-run mode) |
+| `NEXTJOBZ_PAGES_PER_RUN` | 1500 | new NextJobz pages per hourly cycle once full |
+| `HIMALAYAS_API_KEY`, `HIMALAYAS_PAGES_PER_RUN` | – / 150 | remote jobs |
+| `ENABLE_NEXTJOBZ`, `ENABLE_HIMALAYAS`, `ENABLE_JOBICY`, `ENABLE_LINKEDIN_GUEST_SCRAPER` | on | set `0` to switch a source off |
+| `AUTO_SCRAPE_INTERVAL_MINUTES` | 60 | scheduler cycle |
+| `ANTHROPIC_API_KEY` | – | optional AI features (everything works without it) |
+| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | – | needed later for password-reset emails |
+
+---
+
+## 4. Tests
+* Backend: `cd backend && python manage.py test` → **103 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
+* Frontend: `cd frontend && npm run build`.
+
+## 5. Not done yet
+* "Forgot password" needs SMTP (email) settings before it can send reset links.
+* Bdjobs jobs need Bdjobs' permission (see above).

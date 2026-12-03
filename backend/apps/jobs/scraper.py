@@ -94,7 +94,7 @@ def infer_majors(title, text=""):
 
 
 def infer_salary(job_type, title, text=""):
-    """Extract BDT salary numbers if mentioned, else assign realistic BD fresher benchmarks."""
+    """BDT salary only when the posting states it — never a guessed "benchmark" (that would be invented information)."""
     blob = f"{title} {text}".lower()
     m = re.search(r"(?:৳|bdt|tk\.?|taka)?\s*(\d{2,3})[,\s]*(\d{3})\s*(?:-|to)?\s*(?:৳|bdt|tk\.?|taka)?\s*(\d{2,3})[,\s]*(\d{3})?", blob)
     if m:
@@ -106,14 +106,7 @@ def infer_salary(job_type, title, text=""):
         except (ValueError, TypeError):
             pass
 
-    # Standard BD fresher benchmarks
-    if job_type == "internship":
-        return 12000, 20000
-    if job_type == "trainee":
-        return 28000, 42000
-    if any(k in blob for k in ["software", "developer", "engineer", "tech", "data"]):
-        return 32000, 48000
-    return 22000, 32000
+    return None, None
 
 
 def extract_skills(title, text=""):
@@ -122,9 +115,7 @@ def extract_skills(title, text=""):
     for skill_name, pattern in SKILL_PATTERNS:
         if re.search(pattern, blob, re.I):
             skills.append(skill_name)
-    if not skills:
-        skills = ["Communication", "Problem Solving", "Teamwork"]
-    return skills[:5]
+    return skills[:5]  # empty when the posting names none — no made-up skills
 
 
 def fetch_url(url, timeout=14):
@@ -223,10 +214,10 @@ def scrape_linkedin_bangladesh(keywords="Fresher", max_items=15, fetch_details=T
             if fetch_details and it.get("job_id"):
                 desc = fetch_job_detail_desc(it["job_id"])
             if not desc:
-                desc = f"{it['company_name']} is hiring a {it['title']} based in {it['location']}. Open to fresh graduates and entry-level applicants. Training and mentorship provided from day one."
+                desc = ""  # no description available → show none rather than an invented one
 
             job_type = infer_job_type(it["title"], desc)
-            majors = infer_majors(it["title"], desc)
+            majors = infer_majors(it["title"])
             s_min, s_max = infer_salary(job_type, it["title"], desc)
             reqs = extract_skills(it["title"], desc)
 
@@ -237,14 +228,14 @@ def scrape_linkedin_bangladesh(keywords="Fresher", max_items=15, fetch_details=T
                     posted_date = timezone.make_aware(datetime.strptime(it["date_str"][:10], "%Y-%m-%d"))
                 except Exception:
                     pass
-            deadline = (posted_date + timedelta(days=30)).date()
+            deadline = None  # LinkedIn search cards carry no deadline — never guess one
 
             # Location formatting
             clean_loc = it["location"]
             if "bangladesh" in clean_loc.lower():
                 clean_loc = re.sub(r",?\s*bangladesh", "", clean_loc, flags=re.I).strip()
             if not clean_loc:
-                clean_loc = "Dhaka"
+                clean_loc = "Bangladesh"
             is_remote = "remote" in clean_loc.lower() or "remote" in it["title"].lower()
 
             parsed_jobs.append({

@@ -76,7 +76,7 @@ def _save(ext, company_name, title, location, url, posted, deadline, excerpt, se
     years, stated = _years(seniority, title, text)
     from .scraper import extract_skills, infer_majors
     fields = {"title": title, "location": location[:100], "remote": True, "job_type": A._job_type(title, text, job_type_hint or ""),
-              "majors": infer_majors(title, text)[:120], "experience_max_years": min(years, 30), "experience_stated": stated,
+              "majors": infer_majors(title)[:120], "experience_max_years": min(years, 30), "experience_stated": stated,
               "description": text, "requirements": extract_skills(title, text)[:12], "apply_channel": "portal",
               "apply_url": url[:200], "source": "import", "source_url": url[:200], "posted_at": posted or now,
               "deadline": deadline, "is_active": True}

@@ -48,8 +48,15 @@ def _worker_loop():
         try:
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
-            _company_upkeep()
-            boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
+            if _first_fill_needed():
+                # empty / new database: the big public sources first, so the site has thousands of jobs within the hour
+                boards = _nextjobz() + _remote_boards()
+                _company_upkeep()
+                boards += import_all() + _feeds()
+            else:
+                _company_upkeep()
+                boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
+            boards.append(_close_stale())
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
             _maybe_linkedin(stats)
@@ -87,11 +94,28 @@ def _feeds():
         return []
 
 
+def _first_fill_needed():
+    from apps.jobs.models import Job
+    from apps.jobs.remote_boards import min_open_jobs
+    return Job.objects.filter(is_active=True).count() < min_open_jobs()
+
+
+def _close_stale(days=30):
+    """LinkedIn search cards have no deadline: close those we haven't seen for a month so the site never shows dead jobs."""
+    from datetime import timedelta
+
+    from apps.jobs.models import Job
+    n = Job.objects.filter(is_active=True, source_url__icontains="linkedin.com", deadline__isnull=True,
+                           posted_at__lt=timezone.now() - timedelta(days=days)).update(is_active=False)
+    return {"feed": "Stale LinkedIn jobs", "created": 0, "updated": 0, "closed": n, "error": ""}
+
+
 def _nextjobz():
-    """NextJobz public job sitemap (robots.txt respected) — up to NEXTJOBZ_PAGES_PER_RUN new job pages per cycle."""
+    """NextJobz public job sitemap (robots.txt respected) — every new job page; capped per cycle once the site is full."""
     try:
         from apps.jobs.nextjobz import import_nextjobz
-        return [import_nextjobz(max_pages=int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500")))]
+        cap = 100000 if _first_fill_needed() else int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
+        return [import_nextjobz(max_pages=cap)]
     except Exception as e:
         log.error("NextJobz import failed: %s", e)
         return []
@@ -106,8 +130,9 @@ def _remote_boards():
     if _LAST_REMOTE and (timezone.now() - _LAST_REMOTE).total_seconds() < 6 * 3600:
         return []
     try:
-        from apps.jobs.remote_boards import import_remote_boards
-        out = import_remote_boards()
+        from apps.jobs.remote_boards import import_himalayas, import_jobicy
+        pages = 600 if _first_fill_needed() else None  # first fill: read deeper to reach MIN_OPEN_JOBS
+        out = [import_himalayas(max_pages=pages), import_jobicy()]
         _LAST_REMOTE = timezone.now()
         return out
     except Exception as e:
