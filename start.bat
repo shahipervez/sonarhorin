@@ -17,7 +17,9 @@ python -m pip install -q --upgrade pip >nul
 python -m pip install -q -r requirements.txt || (echo pip install failed & pause & exit /b 1)
 if not exist .env copy .env.example .env >nul
 python manage.py migrate --noinput
-if not exist db.sqlite3 python manage.py seed --demo-user
+python manage.py seed --demo-user
+REM first run: create YOUR admin account (asks for email + password once)
+python manage.py shell -c "import sys;from apps.accounts.models import User;sys.exit(0 if User.objects.filter(is_superuser=True).exists() else 1)" 2>nul || (echo Create your admin account ^(used for /admin-panel^): & python manage.py createsuperuser)
 
 echo.
 echo ==========================================================
@@ -37,8 +39,9 @@ echo.
 echo ==========================================================
 echo 🎉 Sonarhorin is LIVE!
 echo 🌐 Website: http://127.0.0.1:5173/
-echo 🔑 User Login: 01700000000 / demo1234
-echo ⚡ Admin Login: admin@sonarhorin.com / admin1234
+echo 🔑 Demo job seeker: demo@prothom.dev / Prothom@2026
+echo ⚡ Admin: the email + password you just created -^> /admin-panel
+echo 💼 Jobs fill in by themselves (NextJobz first, about 40 min for all)
 echo Close this window to stop the frontend.
 echo ==========================================================
 call npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
