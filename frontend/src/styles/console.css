@@ -77,3 +77,4 @@
 .site-announce span{overflow:hidden;text-overflow:ellipsis}
 body.has-announce .nav{top:36px}
 body.has-announce main{padding-top:36px}
+.cs .cd-importing{margin:10px 0 14px;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13.5px}

@@ -18,6 +18,7 @@ _IS_RUNNING = False
 _LOCK = threading.Lock()
 _LAST_LINKEDIN = None
 _LOCK_FILE = None
+PROGRESS = {}  # live progress of the import that is running now, shown in the admin dashboard
 
 # Default interval: 60 minutes (configurable via env var AUTO_SCRAPE_INTERVAL_MINUTES)
 INTERVAL_MINUTES = int(os.environ.get("AUTO_SCRAPE_INTERVAL_MINUTES", "60"))
@@ -34,6 +35,7 @@ def get_status():
         "last_stats": _LAST_STATS,
         "total_active_jobs": Job.objects.filter(is_active=True).count(),
         "total_internships": Job.objects.filter(is_active=True, job_type="internship").count(),
+        "progress": dict(PROGRESS),
     }
 
 
@@ -171,13 +173,18 @@ def start_scheduler():
         return
     # gunicorn runs several workers — only the one holding this lock imports jobs (no double requests to job sites)
     global _LOCK_FILE
+    import tempfile
     try:
-        import fcntl
-        _LOCK_FILE = open(os.path.join(os.environ.get("TMPDIR", "/tmp"), "sonarhorin-scheduler.lock"), "w")
-        fcntl.flock(_LOCK_FILE, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (OSError, ImportError):
-        log.info("Job scheduler already running in another worker.")
-        return
+        import fcntl  # Linux / macOS
+    except ImportError:  # Windows: runserver is a single process — no lock needed
+        fcntl = None
+    if fcntl:
+        try:
+            _LOCK_FILE = open(os.path.join(tempfile.gettempdir(), "sonarhorin-scheduler.lock"), "w")
+            fcntl.flock(_LOCK_FILE, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            log.info("Job scheduler already running in another worker.")
+            return
 
     _SCHEDULER_THREAD = threading.Thread(target=_worker_loop, daemon=True, name="JobScraperScheduler")
     _SCHEDULER_THREAD.start()

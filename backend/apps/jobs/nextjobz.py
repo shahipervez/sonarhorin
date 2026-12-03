@@ -167,6 +167,9 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
         if ext not in have:
             todo.append((url, ext, mod))
     done = 0
+    from . import scheduler
+    if todo:
+        log.info("NextJobz: %d jobs listed, %d new to read (~%d min)", len(entries), len(todo), len(todo) * (delay + 1) // 60 + 1)
     for url, ext, mod in todo:
         if done >= max_pages:
             break
@@ -176,6 +179,9 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
         if done:
             sleep(delay)
         done += 1
+        scheduler.PROGRESS.update(source="NextJobz", done=done, total=min(len(todo), max_pages), saved=stats["created"])
+        if done % 100 == 0:
+            log.info("NextJobz: %d/%d pages read, %d jobs saved", done, min(len(todo), max_pages), stats["created"])
         try:
             st, page = fetch(url, headers={"Accept": "text/html"})
         except Exception:
@@ -205,5 +211,6 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
     stats["closed"] = (Job.objects.filter(external_id__startswith=PREFIX, is_active=True).exclude(external_id__in=seen).update(is_active=False)
                        + Job.objects.filter(external_id__startswith=PREFIX, is_active=True, deadline__lt=timezone.localdate()).update(is_active=False))
     stats["remaining"] = max(0, len(todo) - done)
+    scheduler.PROGRESS.clear()
     log.info("NextJobz: %s", stats)
     return stats

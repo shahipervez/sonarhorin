@@ -25,3 +25,4 @@
 .cd-exp button{border:0;background:#fff;padding:5px 12px;font-size:13px;cursor:pointer;color:#334155}
 .cd-exp button.on{background:#0F172A;color:#fff}
 .jb-more{display:flex;justify-content:center;margin:18px 0 8px}
+.cd-importing{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13.5px}

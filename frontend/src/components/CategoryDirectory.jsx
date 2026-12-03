@@ -12,7 +12,7 @@ export default function CategoryDirectory({ L, kind = "job", active, division, e
     let live = true;
     const get = () => api(`/api/jobs/categories/?type=${kind}${exp ? `&exp=${exp}` : ""}`).then((x) => live && setD(x)).catch(() => live && setD({ error: true }));
     get();
-    const id = setInterval(get, 5 * 60 * 1000);
+    const id = setInterval(get, 60 * 1000);
     return () => { live = false; clearInterval(id); };
   }, [kind, exp]);
   if (!d || d.error) return null;
@@ -32,6 +32,12 @@ export default function CategoryDirectory({ L, kind = "job", active, division, e
         </span>
       </div>
 
+      {d.importing?.total > 0 && (
+        <p className="cd-importing">
+          ⏳ {L ? `${d.importing.source} থেকে নতুন জব আসছে — ${n(d.importing.done)} / ${n(d.importing.total)} পড়া হয়েছে। সংখ্যাগুলো কয়েক মিনিট পরপর বাড়বে।`
+            : `Importing jobs from ${d.importing.source} — ${n(d.importing.done)} of ${n(d.importing.total)} read. The counts grow every few minutes.`}
+        </p>
+      )}
       <div className="cd-divs" role="group" aria-label={L ? "বিভাগ" : "Division"}>
         {d.divisions.map((v) => (
           <button key={v.name} type="button" className={division === v.name ? "on" : ""} disabled={!v.count && division !== v.name}

@@ -323,4 +323,6 @@ class CategoryDirectoryView(APIView):
                 "divisions": [{"name": n, "count": divs.get(n, 0)} for n, _ in DIVISIONS] + [{"name": "Remote", "count": remote}],
             }
             cache.set(key, data, 300)
-        return Response(data)
+        from . import scheduler
+        prog = dict(scheduler.PROGRESS)
+        return Response({**data, "importing": prog or None})

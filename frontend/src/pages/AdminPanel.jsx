@@ -210,6 +210,7 @@ function Imports({ s, reload }) {
           <div className="cs-stat"><b>{fmt(im.total_internships)}</b><span>Internships</span></div>
           <div className="cs-stat"><b>{im.last_run ? new Date(im.last_run).toLocaleTimeString() : "—"}</b><span>Last run</span></div>
         </div>
+        {im.progress?.total > 0 && <p className="cd-importing">⏳ Importing {im.progress.source}: {fmt(im.progress.done)} / {fmt(im.progress.total)} pages read · {fmt(im.progress.saved)} jobs saved so far</p>}
         {im.last_stats?.boards?.length > 0 && (
           <div className="cs-table-wrap"><table className="cs-table"><thead><tr><th>Source</th><th>New</th><th>Updated</th><th>Closed</th><th>Error</th></tr></thead>
             <tbody>{im.last_stats.boards.map((b, i) => <tr key={i}><td>{b.feed || b.company || b.board || "—"}</td><td>{b.created ?? 0}</td><td>{b.updated ?? 0}</td><td>{b.closed ?? 0}</td><td><small className={b.error ? "cs-err" : ""}>{b.error || "—"}</small></td></tr>)}</tbody></table></div>
