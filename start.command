@@ -5,7 +5,7 @@ cd "$(dirname "$0")" || exit 1
 ROOT="$(pwd)"
 say() { printf "\n\033[1;33m▶ %s\033[0m\n" "$1"; }
 
-PY=""; for c in python3.13 python3.12 python3.11 python3; do command -v $c >/dev/null 2>&1 && { PY=$c; break; }; done
+PY=""; for c in python3.12 python3.13 python3.11 python3; do command -v $c >/dev/null 2>&1 && $c -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>/dev/null && { PY=$c; break; }; done  # macOS ships an old python3 (3.9) — skip it
 [ -z "$PY" ] && { echo "Python 3.11+ is required — install from https://www.python.org/downloads/ and try again."; read -r -p "Press Enter to close"; exit 1; }
 command -v npm >/dev/null 2>&1 || { echo "Node.js 18+ is required — install from https://nodejs.org and try again."; read -r -p "Press Enter to close"; exit 1; }
 
