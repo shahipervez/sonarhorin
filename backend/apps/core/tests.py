@@ -272,3 +272,11 @@ class SonarhorinFlowTests(TestCase):
         s = EfficiencySession.objects.get(id=r["session_id"])
         self.assertFalse(s.answers[0]["correct"])
         self.assertEqual(s.flags.get("timeout"), 1)
+
+
+class RootTests(TestCase):
+    def test_api_root_sends_people_to_the_website(self):
+        from django.conf import settings
+        r = self.client.get("/")
+        self.assertEqual((r.status_code, r["Location"]), (302, settings.SITE_URL))
+        self.assertEqual(self.client.get("/", HTTP_ACCEPT="application/json").json()["website"], settings.SITE_URL)

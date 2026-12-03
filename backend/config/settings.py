@@ -195,7 +195,7 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 # ---- Sonarhorin settings ----
 DISCORD_INVITE_URL = os.getenv("DISCORD_INVITE_URL", "https://discord.gg/your-invite-code")
-SITE_URL = os.getenv("SITE_URL", "http://localhost:5173")
+SITE_URL = os.getenv("SITE_URL", "http://127.0.0.1:5173")  # the start scripts serve the website here
 
 # Optional AI. Everything works without a key (built-in rule engines); with a key, CV feedback
 # and the interviewer become LLM-powered.

@@ -19,6 +19,10 @@
 
 ---
 
+
+> **127.0.0.1:8000 vs 127.0.0.1:5173** — `:8000` is only the backend API (no pages). The website is
+> **http://127.0.0.1:5173/**. Opening `:8000` now just forwards you to the website; `:8000/admin/` is Django admin.
+
 ## 🛠️ ম্যানুয়াল পদ্ধতি (টার্মিনাল দিয়ে চালাতে চাইলে)
 
 ### প্রয়োজনীয় সফটওয়্যার:
