@@ -51,10 +51,11 @@ def _worker_loop():
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
             if _first_fill_needed():
-                # empty / new database: the big public sources first, so the site has thousands of jobs within the hour
-                boards = _nextjobz() + _remote_boards()
+                # empty / new database: the companies' own career portals first (direct apply, a few minutes),
+                # then the job-board sitemap (slow: one page per job, and only e-mail-apply jobs are kept)
+                boards = import_all() + _feeds()
                 _company_upkeep()
-                boards += import_all() + _feeds()
+                boards += _remote_boards() + _nextjobz()
             else:
                 _company_upkeep()
                 boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
@@ -116,7 +117,7 @@ def _nextjobz():
     """NextJobz public job sitemap (robots.txt respected) — every new job page; capped per cycle once the site is full."""
     try:
         from apps.jobs.nextjobz import import_nextjobz
-        cap = 100000 if _first_fill_needed() else int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
+        cap = int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
         out = [import_nextjobz(max_pages=cap)]
         if not _first_fill_needed():  # older jobs: look once for the employer's "send your CV to …" address
             from apps.jobs.nextjobz import recheck_apply

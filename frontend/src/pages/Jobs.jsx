@@ -153,7 +153,7 @@ function JobsBoard() {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
     api(`/api/jobs/${qs ? `?${qs}` : ""}`)
       .then(setData)
-      .catch(() => setData({ jobs: [], by_channel: {} }));
+      .catch(() => setData({ jobs: [], by_channel: {}, offline: true }));
     if (user) api("/api/jobs/matches/").then(setMatches).catch(() => {});
   }, [f, user]);
 
@@ -562,16 +562,7 @@ function JobsBoard() {
             </button>
           </div>
         )}
-        {data && data.jobs.length === 0 && (
-          <div className="jb-empty">
-            <span aria-hidden="true">🛰️</span>
-            <b>{f.company
-              ? (L ? "এই কোম্পানির এখন কোনো ফ্রেশার সার্কুলার নেই।" : "This company has no open fresher roles right now.")
-              : (L ? "এই ফিল্টারের সাথে এখন কোনো সার্কুলার নেই।" : "No jobs match these filters right now.")}</b>
-            <small>{L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় কোম্পানির পোর্টাল চেক করি। উপরের লিংক থেকে LinkedIn, Bdjobs, nextjobz-এও দেখে নিতে পারো।"
-              : "New openings appear here automatically — we check company career portals every hour. You can also look on LinkedIn, Bdjobs and nextjobz using the links above."}</small>
-          </div>
-        )}
+        {data && data.jobs.length === 0 && <EmptyJobs data={data} f={f} L={L} reload={load} />}
       </div>
 
       {/* Tutorial & Guidance Modal */}
@@ -718,21 +709,65 @@ export function CompanyLogo({ company, className = "clogo2" }) {
   );
 }
 
-/** Same search on the big job sites — we link out (their listings stay on their sites). Logos are each site's own icon. */
-function Elsewhere({ q, L, govt }) {
-  const e = encodeURIComponent(q);
-  const sites = govt ? [
+/** Empty list: say why — server not reachable, jobs still being imported (with live progress), or really nothing. */
+function EmptyJobs({ data, f, L, reload }) {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    if (data.offline) return undefined;
+    let alive = true;
+    const tick = () => api("/api/jobs/scraper/status/").then((s) => { if (alive) setSt(s); }).catch(() => {});
+    tick();
+    const t = setInterval(() => { tick(); reload(); }, 20000); // new jobs show up by themselves while importing
+    return () => { alive = false; clearInterval(t); };
+  }, [data.offline, reload]);
+  const p = st?.progress || {};
+  const importing = st && (st.is_running || !st.last_run);
+  const filtered = ["q", "kw", "cat", "company", "division", "direct", "channel"].some((k) => f[k]);
+  let icon = "🛰️", title, note;
+  if (data.offline) {
+    icon = "🔌";
+    title = L ? "সার্ভারের সাথে কানেক্ট হচ্ছে না।" : "Can't reach the server.";
+    note = L ? "ব্যাকএন্ড (Django, পোর্ট 8000) চালু আছে কিনা দেখো — start.sh / start.bat চালালে দুটোই চালু হয়।"
+      : "Check that the backend (Django on port 8000) is running — start.sh / start.bat starts both.";
+  } else if (importing && !filtered) {
+    icon = "⏳";
+    title = L ? "কোম্পানির ক্যারিয়ার পোর্টাল থেকে জব আনা হচ্ছে…" : "Bringing jobs in from company career portals…";
+    note = p.total
+      ? (L ? `${p.source || ""}: ${p.done}/${p.total} চেক হয়েছে${p.company ? ` — এখন ${p.company}` : ""}। জব এলে এখানে নিজে থেকেই দেখাবে।`
+        : `${p.source || ""}: ${p.done} of ${p.total} checked${p.company ? ` — now ${p.company}` : ""}. Jobs appear here by themselves.`)
+      : (L ? "প্রথমবার চালালে কয়েক মিনিট লাগে। জব এলে এখানে নিজে থেকেই দেখাবে।" : "The first run takes a few minutes. Jobs appear here by themselves.");
+  } else {
+    title = f.company
+      ? (L ? "এই কোম্পানির এখন কোনো ফ্রেশার সার্কুলার নেই।" : "This company has no open fresher roles right now.")
+      : (L ? "এই ফিল্টারের সাথে এখন কোনো সার্কুলার নেই।" : "No jobs match these filters right now.");
+    note = L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় কোম্পানির পোর্টাল চেক করি।"
+      : "New openings appear here automatically — we check company career portals every hour.";
+  }
+  return (
+    <div className="jb-empty">
+      <span aria-hidden="true">{icon}</span>
+      <b>{title}</b>
+      <small>{note}</small>
+      {importing && !filtered && p.total > 0 && (
+        <div className="jb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
+          <i style={{ width: `${Math.round((100 * p.done) / p.total)}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Official government job sites (other job boards are not linked: every job here is applied to from Sonarhorin). */
+function Elsewhere({ L, govt }) {
+  if (!govt) return null;
+  const sites = [
     ["BPSC (BCS)", "bpsc.gov.bd", "https://bpsc.gov.bd/"],
     ["Teletalk All Jobs", "teletalk.com.bd", "https://alljobs.teletalk.com.bd/"],
     ["Bangladesh Bank", "bb.org.bd", "https://erecruitment.bb.org.bd/"],
-  ] : [
-    ["LinkedIn", "linkedin.com", `https://www.linkedin.com/jobs/search/?keywords=${e}&location=Bangladesh`],
-    ["Bdjobs", "bdjobs.com", `https://jobs.bdjobs.com/jobsearch.asp?txtsearch=${e}`],
-    ["nextjobz", "nextjobz.com.bd", `https://www.google.com/search?q=site%3Anextjobz.com.bd+${e}`],
   ];
   return (
     <div className="jb-else">
-      <span>{govt ? (L ? "সরকারি চাকরির অফিসিয়াল সাইট:" : "Official government job sites:") : (L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`)}</span>
+      <span>{L ? "সরকারি চাকরির অফিসিয়াল সাইট:" : "Official government job sites:"}</span>
       {sites.map(([name, host, url]) => (
         <a key={name} href={url} target="_blank" rel="noopener noreferrer">
           <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" loading="lazy" />{name}<i aria-hidden="true">↗</i>

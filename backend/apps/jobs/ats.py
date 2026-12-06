@@ -558,7 +558,14 @@ def import_all():
     qs = Company.objects.filter(auto_import=True, ats__in=SUPPORTED).filter(
         Q(ats="careerpage") & (Q(careers_url__gt="") | Q(website__gt="")) | (~Q(ats="careerpage") & ~Q(ats_slug="")))
     qs = qs.exclude(ats="careerpage", last_imported_at__gt=slow, import_error="")
-    out = [import_company(c) for c in qs]
+    from . import scheduler
+    companies = list(qs)
+    out = []
+    for i, c in enumerate(companies):
+        scheduler.PROGRESS.update(source="Company career portals", done=i, total=len(companies), company=c.name,
+                                  saved=sum(o.get("created", 0) for o in out))
+        out.append(import_company(c))
+    scheduler.PROGRESS.clear()
     if os.environ.get("RELIEFWEB_APPNAME"):
         out.append(import_reliefweb())
     return out
