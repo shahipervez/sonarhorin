@@ -291,7 +291,7 @@ class FeaturedCompaniesView(APIView):
 
         today = timezone.localdate()
         live = Q(jobs__is_active=True) & (Q(jobs__deadline__isnull=True) | Q(jobs__deadline__gte=today))
-        from .logos import logo_url
+        from .logos import logo_fallbacks, logo_url
         from django.db.models import Case, IntegerField, Value, When
         shown = live & ~(Q(jobs__external_id__startswith="nj:") & ~Q(jobs__apply_channel="email"))
         # Bangladeshi employers only (remote-board companies abroad stay out), real logos first
@@ -302,7 +302,8 @@ class FeaturedCompaniesView(APIView):
               .filter(Q(open_jobs__gt=0) | Q(featured=True) | Q(auto_import=True, remote_jobs=0) | Q(is_partner=True))
               .order_by("-featured", "has_logo", "-open_jobs", "name")[:150])
         out = [{"id": c.id, "name": c.name, "slug": c.slug, "color": c.color, "industry": c.industry, "city": c.city,
-                "website": c.website, "careers_url": c.careers_url, "logo": logo_url(c, request), "open_jobs": c.open_jobs,
+                "website": c.website, "careers_url": c.careers_url, "logo": logo_url(c, request), "logo_fallbacks": logo_fallbacks(c),
+                "open_jobs": c.open_jobs,
                 "is_partner": c.is_partner, "featured": c.featured} for c in qs]
         return Response(out)
 

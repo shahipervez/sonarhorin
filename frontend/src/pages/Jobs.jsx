@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { useLogo } from "../components/useLogo";
 import { useAuth } from "../auth";
 import CategoryBoxes, { SUB_CATEGORIES } from "../components/CategoryBoxes";
 import CategoryDirectory from "../components/CategoryDirectory";
@@ -694,10 +695,9 @@ function JobsBoard() {
 }
 
 export function CompanyLogo({ company, className = "clogo2" }) {
-  const [err, setErr] = useState(false);
-  // only the real logo from the API (downloaded from the company's own site) — never a drawn one
-  const src = !err ? company?.logo : "";
-  if (!src || err) {
+  // the company's own logo / site icon only — never a drawn one; initials when none loads
+  const [src, next, onLoad] = useLogo(company);
+  if (!src) {
     return (
       <span className={className} style={{ "--cc": company?.color || "#FFC23D" }}>
         {company?.name ? company.name[0] : "?"}
@@ -710,7 +710,9 @@ export function CompanyLogo({ company, className = "clogo2" }) {
         src={src}
         alt={company?.name || "Company"}
         loading="lazy"
-        onError={() => setErr(true)}
+        referrerPolicy="no-referrer"
+        onLoad={onLoad}
+        onError={next}
       />
     </span>
   );

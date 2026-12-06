@@ -64,6 +64,13 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 * Not possible: BRAC Bank and Samsung R&D post only on Bdjobs, whose robots.txt forbids reading it. "desh AI" couldn't be
   verified, so it isn't added. Email apply needs SMTP settings (see the table below).
 
+### Real company logos (v10.1)
+* Every listed employer has its official website (migration 0020) — that's where the logo and careers page are found.
+* A logo shows immediately: our stored copy → the logo in the company's own site header → its own site icon
+  (apple-touch-icon / favicon) — all from the company's own domain. Initials only when none of these loads.
+* The server downloads and stores the logo in the background (BD employers first; a failing site is retried after a day).
+* Only jobs you can apply to from Sonarhorin are taken from job boards; no board names are shown.
+
 ### Interview Coach — timed mock interview (`/coach` → ⏱ Timed mock interview)
 * **Round 1 · rapid-fire:** 8 multiple-choice questions, **4 seconds each** — built from the job itself (its real requirements and
   duties), the job's skills (Excel, SQL, accounting, marketing, networking …) and interview judgement. Right answer → the next
@@ -156,7 +163,7 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 ---
 
 ## 4. Tests
-* Backend: `cd backend && python manage.py test` → **120 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
+* Backend: `cd backend && python manage.py test` → **123 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
 * Frontend: `cd frontend && npm run build`.
 
 ## 5. Not done yet

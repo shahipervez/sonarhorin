@@ -158,3 +158,19 @@ class LogoQueueTests(TestCase):
             fetch_missing_logos(limit=1)
             fetch_missing_logos(limit=1)
         self.assertEqual(tried, ["AAA Fail Co", "BBB Good Co"])
+
+
+class RealLogoTests(TestCase):
+    def test_listed_employers_have_websites_and_logos(self):
+        from rest_framework.test import APIClient
+        from .logos import logo_fallbacks, logo_url
+        ollyo = Company.objects.get(name="Ollyo")
+        self.assertTrue(bytes(ollyo.logo_blob).startswith(b"<svg"))  # official SVG from ollyo.com's header
+        bjit = Company.objects.get(name="BJIT")
+        self.assertEqual(logo_url(bjit), "https://bjitgroup.com/static/svg/common/bjit-logo2.svg")
+        arogga = Company.objects.get(name="Arogga")
+        self.assertEqual(logo_fallbacks(arogga)[0], "https://www.arogga.com/apple-touch-icon.png")
+        names = {c["name"]: c for c in APIClient().get("/api/jobs/companies/featured/").json()}
+        self.assertIn("Ollyo", names)
+        self.assertTrue(names["Ollyo"]["logo"].startswith("/api/jobs/logo/ollyo/"))
+        self.assertNotIn("Datavant", names)

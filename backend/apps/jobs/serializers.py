@@ -5,10 +5,15 @@ from .models import AutoApplySettings, Company, Job, JobApplication
 
 class CompanyMini(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
+    logo_fallbacks = serializers.SerializerMethodField()
+
+    def get_logo_fallbacks(self, c):
+        from .logos import logo_fallbacks
+        return logo_fallbacks(c)
 
     class Meta:
         model = Company
-        fields = ["id", "name", "slug", "city", "industry", "color", "is_partner", "website", "careers_url", "logo"]
+        fields = ["id", "name", "slug", "city", "industry", "color", "is_partner", "website", "careers_url", "logo", "logo_fallbacks"]
 
     def get_logo(self, c):
         """Only the company's real logo / site icon (logos.logo_url) — never a drawn placeholder."""
