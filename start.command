@@ -37,7 +37,7 @@ say "🎉 Sonarhorin is LIVE!"
 say "🌐 Website: http://127.0.0.1:5173/"
 say "🔑 Demo job seeker: demo@prothom.dev / Prothom@2026"
 say "⚡ Admin: the email + password you just created → /admin-panel"
-say "💼 Jobs fill in by themselves (NextJobz first, ~40 min for all)"
+say "💼 Jobs fill in by themselves — company career portals first (progress shows on the Jobs page)"
 say "⏹️ To stop: Press Ctrl + C"
 say "=========================================================="
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
