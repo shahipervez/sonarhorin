@@ -102,11 +102,8 @@ class MoreSourcesTests(TestCase):
         self.assertIn("Page Co", names)
         self.assertNotIn("No slug", names)
 
-    @mock.patch.dict("os.environ", {"ENABLE_LINKEDIN_GUEST_SCRAPER": "0"})
-    def test_linkedin_can_be_switched_off(self):
-        stats = {"created": 0, "updated": 0}
-        scheduler._maybe_linkedin(stats)
-        self.assertEqual(stats["linkedin"], "off")
+    def test_no_linkedin_scraper(self):
+        self.assertFalse(hasattr(scheduler, "_maybe_linkedin"))
 
 
 @override_settings(ANTHROPIC_API_KEY="")
@@ -328,18 +325,16 @@ class RealDataShapeTests(TestCase):
         j = Job.objects.get()
         self.assertEqual((j.title, j.location), ("Support Agent", "Remote · Bangladesh, India"))
 
-    def test_first_fill_and_stale_close(self):
-        from datetime import timedelta
-        from django.utils import timezone
+    def test_first_fill_and_linkedin_jobs_hidden(self):
+        from django.test import Client
         from . import scheduler
         from .models import Job
         self.assertTrue(scheduler._first_fill_needed())
         c = Company.objects.create(name="LI Co")
-        old = Job.objects.create(company=c, title="Old", source_url="https://www.linkedin.com/jobs/view/1", posted_at=timezone.now() - timedelta(days=40))
-        new = Job.objects.create(company=c, title="New", source_url="https://www.linkedin.com/jobs/view/2")
-        self.assertEqual(scheduler._close_stale()["closed"], 1)
-        old.refresh_from_db(); new.refresh_from_db()
-        self.assertEqual((old.is_active, new.is_active), (False, True))
+        Job.objects.create(company=c, title="From LinkedIn", source_url="https://www.linkedin.com/jobs/view/1")
+        Job.objects.create(company=c, title="From the portal", source_url="https://li.example/careers/1")
+        titles = [j["title"] for j in Client().get("/api/jobs/").json()["jobs"]]
+        self.assertEqual(titles, ["From the portal"])
 
 
 class BangladeshFirstTests(TestCase):

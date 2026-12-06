@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useLogo } from "../components/useLogo";
+import { applyWithExtension, useApplyExtension } from "../components/applyExtension";
 import { useAuth } from "../auth";
 import CategoryBoxes, { SUB_CATEGORIES } from "../components/CategoryBoxes";
 import CategoryDirectory from "../components/CategoryDirectory";
@@ -874,7 +875,28 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [app, setApp] = useState(null);
+  const [ext, extEv] = useApplyExtension();
+  const [extOpen, setExtOpen] = useState(false);
   const c = CH[j.channel];
+
+  useEffect(() => { // the extension saw the company's "thank you for applying" page
+    if (extEv?.type === "submitted" && app && extEv.ids.includes(app.id) && app.status !== "done") {
+      setApp({ ...app, status: "done" });
+      onApplied();
+      confetti();
+      toast(L ? "কোম্পানির সাইটে আবেদন জমা হয়েছে!" : "Submitted on the company's site — marked as applied.");
+    }
+  }, [extEv]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openCompanyForm = async (id) => {
+    setErr("");
+    try {
+      await applyWithExtension(id);
+      setExtOpen(true);
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
 
   useEffect(() => {
     api(`/api/jobs/${j.id}/preview/`)
@@ -906,6 +928,7 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
       });
       setApp(r);
       onApplied();
+      if (r.channel === "portal" && ext) await openCompanyForm(r.id);
       if (r.channel !== "portal" && r.status !== "needs_action") {
         const b = document.querySelector(".modal .btn-lime");
         const rc = b?.getBoundingClientRect();
@@ -1008,9 +1031,9 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
                   ? "পাঠানো হচ্ছে…"
                   : "Sending…"
                 : pv.channel === "portal"
-                ? L
-                  ? "আবেদন প্রস্তুত করো →"
-                  : "Prepare my application →"
+                ? ext
+                  ? (L ? "কোম্পানির ফর্মে আবেদন করো — অটো-ফিল ⚡" : "Apply on the company form — autofill ⚡")
+                  : (L ? "আবেদন প্রস্তুত করো →" : "Prepare my application →")
                 : pv.channel === "email"
                 ? L
                   ? "এইচআরে পাঠাও ✉️"
@@ -1054,8 +1077,33 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
         )}
 
         {app && app.status === "needs_action" && app.error && <p className="small err">{app.error}</p>}
-        {app && (app.channel === "portal" || app.status === "needs_action") && packet && (
+        {app && (app.channel === "portal" || app.status === "needs_action") && ext && (
+          <div className="portal-steps ext-steps">
+            {app.status === "done" ? (
+              <p className="cert-note">{L ? "✓ কোম্পানির সাইটে জমা হয়েছে" : "✓ Submitted on the company's site"}</p>
+            ) : (
+              <>
+                <ol>
+                  <li><b>{extOpen ? (L ? "কোম্পানির ফর্ম নতুন ট্যাবে খুলেছে।" : "The company's form is open in a new tab.") : (L ? "কোম্পানির ফর্ম খোলো:" : "Open the company's form:")}</b>{" "}
+                    <button type="button" className="btn btn-ink sm" onClick={() => openCompanyForm(app.id)}>
+                      {extOpen ? (L ? "আবার খোলো ↗" : "Open again ↗") : (L ? "ফর্ম খোলো ↗" : "Open the form ↗")}
+                    </button>
+                  </li>
+                  <li>{L ? "ডান কোণের Sonarhorin প্যানেলে " : "In the Sonarhorin panel (bottom right) press "}<b>{L ? "“Fill the form”" : "Fill the form"}</b>{L ? " চাপো — তোমার তথ্য আর সিভি বসে যাবে।" : " — your details and CV go in."}</li>
+                  <li>{L ? "দেখে নাও, বাকি প্রশ্নের উত্তর দাও, তারপর কোম্পানির Submit চাপো। এখানে নিজে থেকেই “জমা হয়েছে” দেখাবে।" : "Check it, answer any extra questions, then press their Submit. It's marked applied here by itself."}</li>
+                </ol>
+                <button className="btn btn-out sm" onClick={done}>{L ? "আমি সাবমিট করেছি ✓" : "I've submitted it ✓"}</button>
+              </>
+            )}
+          </div>
+        )}
+        {app && (app.channel === "portal" || app.status === "needs_action") && packet && !ext && (
           <div className="portal-steps">
+            <div className="ext-cta">
+              <b>⚡ {L ? "এক ক্লিকে কোম্পানির ফর্ম পূরণ করো" : "Fill company forms in one click"}</b>
+              <span>{L ? "Sonarhorin Apply এক্সটেনশন বসাও — ফর্ম খুলবে, তোমার তথ্য আর সিভি নিজে থেকে বসবে।" : "Add the Sonarhorin Apply extension — it opens the form and puts in your details and CV."}</span>
+              <Link className="btn btn-lime sm" to="/apply-extension">{L ? "বসাও (১ মিনিট)" : "Install (1 min)"}</Link>
+            </div>
             <ol>
               <li>
                 <b>{L ? "কোম্পানির ক্যারিয়ার পোর্টাল ওপেন করো" : "Open the company portal"}</b>{" "}
@@ -1338,9 +1386,10 @@ export function Applications() {
       .then(setD)
       .catch(() => setD({ applications: [], counts: {} }));
 
+  const [ext, extEv] = useApplyExtension();
   useEffect(() => {
     load();
-  }, []);
+  }, [extEv]); // reload when the extension reports a submission
 
   const act = async (id, action) => {
     await api(`/api/jobs/applications/${id}/${action}/`, { method: "POST" });
@@ -1405,14 +1454,15 @@ export function Applications() {
               <div className="app-act">
                 {a.status === "needs_action" && (
                   <>
-                    <a
-                      className="btn btn-out sm"
-                      href={a.job.apply_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {L ? "পোর্টাল ↗" : "Portal ↗"}
-                    </a>
+                    {ext && a.channel === "portal" ? (
+                      <button className="btn btn-out sm" onClick={() => applyWithExtension(a.id).catch((x) => toast(x.message))}>
+                        {L ? "ফর্ম অটো-ফিল ⚡" : "Autofill form ⚡"}
+                      </button>
+                    ) : (
+                      <a className="btn btn-out sm" href={a.job.apply_url} target="_blank" rel="noopener noreferrer">
+                        {L ? "পোর্টাল ↗" : "Portal ↗"}
+                      </a>
+                    )}
                     <button className="btn btn-lime sm" onClick={() => act(a.id, "done")}>
                       {L ? "সাবমিট করেছি ✓" : "Mark submitted ✓"}
                     </button>

@@ -708,3 +708,15 @@ details.qa p{font-size:14px;margin-top:8px}
 .jc-direct{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);font:700 13px var(--sans);color:var(--ink2);cursor:pointer}
 .jc-direct.on{background:var(--green);border-color:var(--green);color:#fff}
 .build-tag{opacity:.55;font-size:11px;margin-left:6px}
+/* Sonarhorin Apply extension */
+.ext-cta{display:grid;gap:4px;padding:12px 14px;margin-bottom:12px;border-radius:14px;background:#14141F;color:#F6F1E3}
+.ext-cta span{font-size:13px;color:#cfc9da}.ext-cta .btn{justify-self:start;margin-top:4px}
+.ext-steps ol{margin:0 0 10px;padding-left:20px;display:grid;gap:8px}
+.ext-page{padding-top:28px}.ext-page .lead{font-size:16px;line-height:1.6;color:var(--muted);margin:10px 0 18px}
+.ext-badge{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:#F4E9E9;color:#8A2B2B}
+.ext-badge.on{background:#E3F4EA;color:#1F7A4D}
+.ext-steps-list{counter-reset:s;list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.ext-steps-list li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;column-gap:10px;align-items:start;padding:12px 14px;border:1px solid var(--line,#E8E4D8);border-radius:14px;background:#fff}
+.ext-steps-list li::before{content:counter(s);grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#14141F;color:#E8B84A;font-weight:700}
+.ext-steps-list span{font-size:13px;color:var(--muted)}
+.ext-safe{margin-top:20px;padding:14px 16px;border-radius:14px;background:#F6F1E3}.ext-safe ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}

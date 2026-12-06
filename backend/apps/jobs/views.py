@@ -33,6 +33,7 @@ def open_jobs(exp=""):
           .select_related("company"))
     # job-board copies (NextJobz) are only shown when the employer takes CVs by e-mail → direct apply from Sonarhorin
     qs = qs.exclude(Q(external_id__startswith="nj:") & ~(Q(apply_channel="email") & ~Q(apply_email="")))
+    qs = qs.exclude(source_url__icontains="linkedin.com/jobs")  # never shown: LinkedIn forbids scraping (old imports)
     if exp == "fresher":
         qs = qs.filter(experience_stated=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
     # Bangladesh first: on-site jobs in Bangladesh, then remote jobs open to Bangladesh, then other remote jobs
@@ -224,6 +225,19 @@ class MyApplicationsView(APIView):
         for a in apps:
             counts[a.status] = counts.get(a.status, 0) + 1
         return Response({"counts": counts, "applications": data})
+
+
+class AutofillPacketView(APIView):
+    """GET /applications/<id>/autofill/ — profile + cover letter + CV for the Sonarhorin browser extension.
+    Only the owner, only for company-portal applications that are not finished yet."""
+
+    def get(self, request, pk):
+        app = get_object_or_404(JobApplication.objects.select_related("job__company", "cv", "user"), pk=pk, user=request.user)
+        if app.channel != "portal" or app.status != "needs_action":
+            return Response({"detail": "This application doesn't need the company form."}, status=400)
+        resp = Response(services.autofill_packet(app))
+        resp["Cache-Control"] = "no-store"
+        return resp
 
 
 class ApplicationActionView(APIView):
