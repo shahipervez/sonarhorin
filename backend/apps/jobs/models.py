@@ -89,6 +89,8 @@ class Job(models.Model):
     review_note = models.CharField(max_length=300, blank=True)
     posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="posted_jobs")
     updated_at = models.DateTimeField(auto_now=True, null=True)
+    apply_checked_at = models.DateTimeField(null=True, blank=True, editable=False,
+                                            help_text="When the posting was last read for a 'send your CV to …' address.")
 
     class Meta:
         ordering = ["-posted_at"]
@@ -108,6 +110,17 @@ class Job(models.Model):
     @property
     def is_open(self):
         return self.is_active and (self.deadline is None or self.deadline >= timezone.localdate())
+
+    AGGREGATORS = ("nextjobz.com.bd", "bdjobs.com", "linkedin.com", "himalayas.app", "jobicy.com")
+
+    @property
+    def best_apply_url(self):
+        """Where to finish a portal application: the company's own careers page beats a job-board copy of the post."""
+        own = self.company.careers_url
+        url = self.apply_url or own
+        if any(h in (url or "") for h in self.AGGREGATORS) and own and not any(h in own for h in self.AGGREGATORS):
+            return own
+        return url
 
     def effective_channel(self):
         """What actually happens when someone applies."""

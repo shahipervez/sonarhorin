@@ -35,8 +35,11 @@ def open_jobs(exp=""):
         qs = qs.filter(experience_stated=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
     # Bangladesh first: on-site jobs in Bangladesh, then remote jobs open to Bangladesh, then other remote jobs
     from django.db.models import Case, IntegerField, Value, When
+    # …and within that, jobs you can apply to directly from Sonarhorin first
     return qs.annotate(_where=Case(When(remote=False, then=Value(0)), When(location__icontains=" only", then=Value(2)),
-                                   default=Value(1), output_field=IntegerField())).order_by("_where", "-posted_at")
+                                   default=Value(1), output_field=IntegerField()),
+                       _direct=Case(When(direct_apply_q(), then=Value(0)), default=Value(1), output_field=IntegerField())
+                       ).order_by("_where", "_direct", "-posted_at")
 
 
 class JobListView(APIView):
@@ -121,7 +124,7 @@ class JobDetailView(APIView):
             "channel": ch,
             "direct": ch in ("partner", "ats", "email"),
             "to": job.inbox if ch == "email" else "",
-            "company_page": job.apply_url or job.company.careers_url,
+            "company_page": job.best_apply_url,
         }
         c = job.company
         data["company_info"] = {"about": c.about, "website": c.website, "industry": c.industry, "city": c.city,

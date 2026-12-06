@@ -117,7 +117,11 @@ def _nextjobz():
     try:
         from apps.jobs.nextjobz import import_nextjobz
         cap = 100000 if _first_fill_needed() else int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
-        return [import_nextjobz(max_pages=cap)]
+        out = [import_nextjobz(max_pages=cap)]
+        if not _first_fill_needed():  # older jobs: look once for the employer's "send your CV to …" address
+            from apps.jobs.nextjobz import recheck_apply
+            out.append(recheck_apply(max_pages=int(os.environ.get("NEXTJOBZ_RECHECK_PER_RUN", "300"))))
+        return out
     except Exception as e:
         log.error("NextJobz import failed: %s", e)
         return []

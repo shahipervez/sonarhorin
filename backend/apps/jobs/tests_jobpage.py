@@ -108,3 +108,36 @@ class JobDetailApiTests(TestCase):
         self.assertEqual([x["id"] for x in d["similar"]], [other.id])
         ids = [x["id"] for x in APIClient().get("/api/jobs/?direct=1").json()["jobs"]]
         self.assertEqual(ids, [j.id])
+
+
+class OldNextJobzJobsTests(TestCase):
+    def test_recheck_finds_email_and_company_page_beats_nextjobz(self):
+        from rest_framework.test import APIClient
+        from .nextjobz import PREFIX, recheck_apply
+        g = Company.objects.get_or_create(name="Genex Infosys", defaults={"slug": "genex"})[0]
+        Company.objects.filter(pk=g.pk).update(careers_url="https://www.genexinfosys.com/career")
+        g.refresh_from_db()
+        old = Job.objects.create(company=g, title="Customer Service Officer", location="Chattogram", external_id=PREFIX + "1",
+                                 source="import", source_url="https://nextjobz.com.bd/job/1", apply_url="https://nextjobz.com.bd/job/1")
+        other = Job.objects.create(company=Company.objects.get_or_create(name="Chaity Group", defaults={"slug": "chaity"})[0], title="Officer",
+                                   external_id=PREFIX + "2", source="import", source_url="https://nextjobz.com.bd/job/2",
+                                   apply_url="https://nextjobz.com.bd/job/2")
+        page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Customer Service Officer","hiringOrganization":'
+                '{"name":"Genex Infosys"},"description":"Interested candidates please send CV to hr@genexinfosys.com"}</script>')
+        pages = {"https://nextjobz.com.bd/job/1": page, "https://nextjobz.com.bd/job/2": "<html>no email</html>"}
+        fetch = lambda url, **k: (200, pages.get(url, ""))
+        s = recheck_apply(fetch=fetch, sleep=lambda x: None)
+        self.assertEqual((s["checked"], s["email"]), (2, 1))
+        old.refresh_from_db(); other.refresh_from_db()
+        self.assertEqual((old.effective_channel(), old.inbox), ("email", "hr@genexinfosys.com"))
+        self.assertIsNotNone(other.apply_checked_at)
+        self.assertEqual(recheck_apply(fetch=fetch, sleep=lambda x: None)["checked"], 0)  # each job read once
+        # no e-mail: finish on the company's own careers page, not on NextJobz, when we know it
+        Job.objects.filter(pk=old.pk).update(apply_channel="portal", apply_email="")
+        old.refresh_from_db()
+        self.assertEqual(old.best_apply_url, "https://www.genexinfosys.com/career")
+        self.assertEqual(other.best_apply_url, "https://nextjobz.com.bd/job/2")
+        # direct-apply jobs are listed first
+        Job.objects.filter(pk=other.pk).update(apply_channel="email", apply_email="hr@chaity.com")
+        ids = [j["id"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
+        self.assertEqual(ids[0], other.id)

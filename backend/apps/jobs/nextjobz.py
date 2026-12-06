@@ -199,7 +199,7 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
                   "experience_stated": info["stated"], "description": "", "requirements": info["skills"],
                   "apply_channel": "email" if info.get("apply_email") else "portal", "apply_email": info.get("apply_email", ""),
                   "apply_url": url[:200], "source": "import", "source_url": url[:200], "posted_at": posted,
-                  "deadline": info["deadline"], "is_active": True}
+                  "deadline": info["deadline"], "is_active": True, "apply_checked_at": now}
         existing = Job.objects.filter(external_id=ext).first()
         if existing:
             for k, v in fields.items():
@@ -216,4 +216,41 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
     stats["remaining"] = max(0, len(todo) - done)
     scheduler.PROGRESS.clear()
     log.info("NextJobz: %s", stats)
+    return stats
+
+
+def recheck_apply(max_pages=300, fetch=None, sleep=time.sleep):
+    """Jobs imported before e-mail detection existed: read their page once more for a "send your CV to …" address,
+    so they get direct apply from Sonarhorin. Robots.txt and the crawl delay are respected; each job is read once."""
+    fetch = fetch or A.http
+    stats = {"source": "NextJobz apply check", "checked": 0, "email": 0, "created": 0, "updated": 0, "closed": 0, "error": ""}
+    import urllib.robotparser
+    try:
+        st, robots = fetch(f"{SITE}/robots.txt", headers={"Accept": "text/plain"})
+    except Exception as exc:
+        stats["error"] = str(exc)[:200]
+        return stats
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse((robots if st == 200 and isinstance(robots, str) else "").splitlines())
+    agent = A.UA.split("/")[0]
+    delay = max(1.5, float(rp.crawl_delay(agent) or 0))
+    qs = Job.objects.filter(external_id__startswith=PREFIX, is_active=True, apply_checked_at__isnull=True).order_by("-posted_at")
+    for job in qs[:max_pages]:
+        if stats["checked"]:
+            sleep(delay)
+        stats["checked"] += 1
+        email = ""
+        if rp.can_fetch(agent, job.source_url):
+            try:
+                st, page = fetch(job.source_url, headers={"Accept": "text/html"})
+                info = parse_job_page(page) if st == 200 and isinstance(page, str) else None
+                email = (info or {}).get("apply_email", "")
+            except Exception:
+                pass
+        fields = {"apply_checked_at": timezone.now()}
+        if email:
+            fields.update(apply_email=email, apply_channel="email")
+            stats["email"] += 1
+            stats["updated"] += 1
+        Job.objects.filter(pk=job.pk).update(**fields)
     return stats

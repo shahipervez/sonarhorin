@@ -1029,7 +1029,7 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {L ? "পোর্টাল খোলো ↗" : "Open career portal ↗"}
+                  {/nextjobz|bdjobs|linkedin/i.test(packet.apply_url || "") ? (L ? "মূল পোস্ট খোলো ↗" : "Open the original post ↗") : (L ? "কোম্পানির পোর্টাল খোলো ↗" : "Open the company's portal ↗")}
                 </a>
               </li>
               <li>
