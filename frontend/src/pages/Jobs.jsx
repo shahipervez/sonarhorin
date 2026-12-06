@@ -49,7 +49,7 @@ export const getCH = (L) => ({
   },
   email: {
     ic: "✉️",
-    t: L ? "ইমেইল আবেদন" : "Email apply",
+    t: L ? "সরাসরি আবেদন" : "Direct apply",
     d: L
       ? "আমরা তোমার সিভি ও কভার লেটার এইচআরের ইমেইলে পাঠিয়ে দেব।"
       : "We email HR your CV + a tailored cover letter. Replies come to you.",
@@ -753,7 +753,6 @@ function JobCard({ j, onOpen, L, CH }) {
           <p>
             {j.company.name}
             {j.company.is_partner && <span className="partner">✓ Partner</span>}
-            {j.source_site && <span className="jc-via"> · via {j.source_site}</span>}
           </p>
         </div>
       </header>

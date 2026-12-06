@@ -193,6 +193,10 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
         if not info or (info["deadline"] and info["deadline"] < timezone.localdate()):
             stats["skipped"] += 1
             continue
+        if not info.get("apply_email"):  # only jobs you can apply to from Sonarhorin (the employer takes CVs by e-mail)
+            stats["skipped"] += 1
+            Job.objects.filter(external_id=ext).update(is_active=False)
+            continue
         posted = info["posted"] or (A._date(mod) if mod else now)
         fields = {"title": info["title"], "location": info["location"], "remote": bool(re.search(r"remote", info["location"], re.I)),
                   "job_type": info["job_type"], "majors": info["majors"], "experience_max_years": min(info["years"], 30),
@@ -252,5 +256,8 @@ def recheck_apply(max_pages=300, fetch=None, sleep=time.sleep):
             fields.update(apply_email=email, apply_channel="email")
             stats["email"] += 1
             stats["updated"] += 1
+        else:  # no way to apply from Sonarhorin → not shown
+            fields["is_active"] = False
+            stats["closed"] += 1
         Job.objects.filter(pk=job.pk).update(**fields)
     return stats

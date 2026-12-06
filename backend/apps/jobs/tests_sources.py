@@ -206,14 +206,23 @@ class NextJobzTests(TestCase):
     def test_imports_facts_only_and_links_back(self):
         from .nextjobz import import_nextjobz
         from .models import Job
+        from unittest import mock
         fetch, calls = self.fake()
-        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        with mock.patch("apps.jobs.jobpage.find_apply_email", return_value=""):
+            s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual((s["listed"], s["created"]), (2, 0))  # no "send your CV to …" → not on Sonarhorin
+        fetch, calls = self.fake()
+        from .models import Job as J
+        J.objects.filter(external_id__startswith="nj:").delete()
+        with mock.patch("apps.jobs.jobpage.find_apply_email", return_value="hr@employer.com.bd"):
+            s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
         self.assertEqual((s["listed"], s["created"]), (2, 2))
         a = Job.objects.get(external_id="nj:IJOB202680815")
         self.assertEqual((a.title, a.company.name, a.location), ("Territory Sales Manager", "Akij Food & Beverage ltd", "Dhaka"))
         self.assertEqual((a.experience_max_years, a.experience_stated, a.description), (3, True, ""))
         self.assertEqual(str(a.deadline), "2099-12-06")
         self.assertTrue(a.apply_url.startswith("https://nextjobz.com.bd/jobs/"))
+        self.assertEqual(a.effective_channel(), "email")
         b = Job.objects.get(external_id="nj:IJOB202680900")
         self.assertEqual((b.company.name, b.experience_max_years, b.experience_stated), ("Abul Khair Group", 0, True))
         self.assertIn("Chattogram", b.location)
@@ -269,7 +278,7 @@ class RemoteBoardsTests(TestCase):
         self.assertEqual((j.title, j.location, j.experience_max_years, j.experience_stated), ("Junior Frontend Developer", "Remote · Worldwide", 0, True))
         self.assertTrue(j.apply_url.startswith("https://himalayas.app/companies/acme/jobs/junior-frontend"))
         from .serializers import JobSerializer
-        self.assertEqual(JobSerializer(j, context={"my_apps": {}}).data["source_site"], "Himalayas")
+        self.assertEqual(JobSerializer(j, context={"my_apps": {}}).data["source_site"], "")
 
     def test_fills_up_to_minimum_with_labelled_other_remote_jobs(self):
         from unittest import mock

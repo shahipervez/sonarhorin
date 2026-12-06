@@ -33,7 +33,7 @@ export default function Footer() {
       <div className="fine">
         {t("Counters on the home page are demo figures.", "হোম পেজের সংখ্যাগুলো ডেমো।")}<br />
         
-        © 2026 সোনারহরিণ (Sonarhorin). All rights reserved.
+        © 2026 সোনারহরিণ (Sonarhorin). All rights reserved. <span className="build-tag">v10 · {typeof __BUILD__ !== "undefined" ? __BUILD__ : ""}</span>
       </div>
     </footer>
   );

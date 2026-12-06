@@ -138,6 +138,23 @@ class OldNextJobzJobsTests(TestCase):
         self.assertEqual(old.best_apply_url, "https://www.genexinfosys.com/career")
         self.assertEqual(other.best_apply_url, "https://nextjobz.com.bd/job/2")
         # direct-apply jobs are listed first
-        Job.objects.filter(pk=other.pk).update(apply_channel="email", apply_email="hr@chaity.com")
+        self.assertFalse(other.is_active)  # no way to apply from Sonarhorin → hidden
+        Job.objects.filter(pk=other.pk).update(apply_channel="email", apply_email="hr@chaity.com", is_active=True)
         ids = [j["id"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
         self.assertEqual(ids[0], other.id)
+
+
+class LogoQueueTests(TestCase):
+    def test_failed_logo_is_not_retried_every_run(self):
+        from unittest import mock
+        from django.core.cache import cache
+        from .wikidata import fetch_missing_logos
+        cache.clear()
+        Company.objects.all().update(website="")
+        a = Company.objects.create(name="AAA Fail Co", slug="aaa", website="https://aaa.com.bd")
+        b = Company.objects.create(name="BBB Good Co", slug="bbb", website="https://bbb.com.bd")
+        tried = []
+        with mock.patch("apps.jobs.logos.fetch_real_logo", side_effect=lambda c: tried.append(c.name) or False):
+            fetch_missing_logos(limit=1)
+            fetch_missing_logos(limit=1)
+        self.assertEqual(tried, ["AAA Fail Co", "BBB Good Co"])

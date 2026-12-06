@@ -32,6 +32,9 @@ class JobSerializer(serializers.ModelSerializer):
                   "category"]
 
     def get_source_site(self, j):
+        return ""  # the site never names job boards on cards — every job applies from Sonarhorin or the company itself
+
+    def _board(self, j):
         """Job board the posting was taken from (shown as "via …"), "" for company career pages / ATS."""
         u = (j.source_url or "").lower()
         for host, name in (("nextjobz.com.bd", "NextJobz"), ("himalayas.app", "Himalayas"), ("jobicy.com", "Jobicy"), ("linkedin.com", "LinkedIn")):

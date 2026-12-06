@@ -706,3 +706,4 @@ details.qa p{font-size:14px;margin-top:8px}
 .jc-direct-row{margin:4px 0 6px}
 .jc-direct{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);font:700 13px var(--sans);color:var(--ink2);cursor:pointer}
 .jc-direct.on{background:var(--green);border-color:var(--green);color:#fff}
+.build-tag{opacity:.55;font-size:11px;margin-left:6px}
