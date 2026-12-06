@@ -102,11 +102,8 @@ class MoreSourcesTests(TestCase):
         self.assertIn("Page Co", names)
         self.assertNotIn("No slug", names)
 
-    @mock.patch.dict("os.environ", {"ENABLE_LINKEDIN_GUEST_SCRAPER": "0"})
-    def test_linkedin_can_be_switched_off(self):
-        stats = {"created": 0, "updated": 0}
-        scheduler._maybe_linkedin(stats)
-        self.assertEqual(stats["linkedin"], "off")
+    def test_no_linkedin_scraper(self):
+        self.assertFalse(hasattr(scheduler, "_maybe_linkedin"))
 
 
 @override_settings(ANTHROPIC_API_KEY="")
@@ -206,14 +203,23 @@ class NextJobzTests(TestCase):
     def test_imports_facts_only_and_links_back(self):
         from .nextjobz import import_nextjobz
         from .models import Job
+        from unittest import mock
         fetch, calls = self.fake()
-        s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        with mock.patch("apps.jobs.jobpage.find_apply_email", return_value=""):
+            s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
+        self.assertEqual((s["listed"], s["created"]), (2, 0))  # no "send your CV to …" → not on Sonarhorin
+        fetch, calls = self.fake()
+        from .models import Job as J
+        J.objects.filter(external_id__startswith="nj:").delete()
+        with mock.patch("apps.jobs.jobpage.find_apply_email", return_value="hr@employer.com.bd"):
+            s = import_nextjobz(fetch=fetch, sleep=lambda s: None)
         self.assertEqual((s["listed"], s["created"]), (2, 2))
         a = Job.objects.get(external_id="nj:IJOB202680815")
         self.assertEqual((a.title, a.company.name, a.location), ("Territory Sales Manager", "Akij Food & Beverage ltd", "Dhaka"))
         self.assertEqual((a.experience_max_years, a.experience_stated, a.description), (3, True, ""))
         self.assertEqual(str(a.deadline), "2099-12-06")
         self.assertTrue(a.apply_url.startswith("https://nextjobz.com.bd/jobs/"))
+        self.assertEqual(a.effective_channel(), "email")
         b = Job.objects.get(external_id="nj:IJOB202680900")
         self.assertEqual((b.company.name, b.experience_max_years, b.experience_stated), ("Abul Khair Group", 0, True))
         self.assertIn("Chattogram", b.location)
@@ -269,7 +275,7 @@ class RemoteBoardsTests(TestCase):
         self.assertEqual((j.title, j.location, j.experience_max_years, j.experience_stated), ("Junior Frontend Developer", "Remote · Worldwide", 0, True))
         self.assertTrue(j.apply_url.startswith("https://himalayas.app/companies/acme/jobs/junior-frontend"))
         from .serializers import JobSerializer
-        self.assertEqual(JobSerializer(j, context={"my_apps": {}}).data["source_site"], "Himalayas")
+        self.assertEqual(JobSerializer(j, context={"my_apps": {}}).data["source_site"], "")
 
     def test_fills_up_to_minimum_with_labelled_other_remote_jobs(self):
         from unittest import mock
@@ -319,18 +325,16 @@ class RealDataShapeTests(TestCase):
         j = Job.objects.get()
         self.assertEqual((j.title, j.location), ("Support Agent", "Remote · Bangladesh, India"))
 
-    def test_first_fill_and_stale_close(self):
-        from datetime import timedelta
-        from django.utils import timezone
+    def test_first_fill_and_linkedin_jobs_hidden(self):
+        from django.test import Client
         from . import scheduler
         from .models import Job
         self.assertTrue(scheduler._first_fill_needed())
         c = Company.objects.create(name="LI Co")
-        old = Job.objects.create(company=c, title="Old", source_url="https://www.linkedin.com/jobs/view/1", posted_at=timezone.now() - timedelta(days=40))
-        new = Job.objects.create(company=c, title="New", source_url="https://www.linkedin.com/jobs/view/2")
-        self.assertEqual(scheduler._close_stale()["closed"], 1)
-        old.refresh_from_db(); new.refresh_from_db()
-        self.assertEqual((old.is_active, new.is_active), (False, True))
+        Job.objects.create(company=c, title="From LinkedIn", source_url="https://www.linkedin.com/jobs/view/1")
+        Job.objects.create(company=c, title="From the portal", source_url="https://li.example/careers/1")
+        titles = [j["title"] for j in Client().get("/api/jobs/").json()["jobs"]]
+        self.assertEqual(titles, ["From the portal"])
 
 
 class BangladeshFirstTests(TestCase):

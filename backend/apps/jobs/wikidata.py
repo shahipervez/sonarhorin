@@ -89,8 +89,12 @@ def fetch_missing_logos(limit=25):
     from .models import Company
     done = 0
     from .logos import own_site
-    todo = [x for x in Company.objects.filter(logo_blob__isnull=True).exclude(website="").order_by("-featured", "name") if own_site(x.website)]
+    from django.core.cache import cache
+    # Bangladeshi employers we import from first; a company that failed is retried after a day, so the queue moves on
+    qs = Company.objects.filter(logo_blob__isnull=True).exclude(website="").order_by("-featured", "-auto_import", "name")
+    todo = [x for x in qs if own_site(x.website) and not cache.get(f"logo-try:{x.pk}")]
     for c in todo[:limit]:
+        cache.set(f"logo-try:{c.pk}", 1, 60 * 60 * 24)
         try:
             done += bool(fetch_real_logo(c))
         except Exception as exc:

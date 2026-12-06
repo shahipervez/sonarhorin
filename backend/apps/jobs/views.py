@@ -31,6 +31,9 @@ def open_jobs(exp=""):
     """Open jobs (deadline not passed). exp=fresher → only postings that say 0–1 year experience is enough."""
     qs = (Job.objects.filter(is_active=True).filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate()))
           .select_related("company"))
+    # job-board copies (NextJobz) are only shown when the employer takes CVs by e-mail → direct apply from Sonarhorin
+    qs = qs.exclude(Q(external_id__startswith="nj:") & ~(Q(apply_channel="email") & ~Q(apply_email="")))
+    qs = qs.exclude(source_url__icontains="linkedin.com/jobs")  # never shown: LinkedIn forbids scraping (old imports)
     if exp == "fresher":
         qs = qs.filter(experience_stated=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
     # Bangladesh first: on-site jobs in Bangladesh, then remote jobs open to Bangladesh, then other remote jobs
@@ -224,6 +227,19 @@ class MyApplicationsView(APIView):
         return Response({"counts": counts, "applications": data})
 
 
+class AutofillPacketView(APIView):
+    """GET /applications/<id>/autofill/ — profile + cover letter + CV for the Sonarhorin browser extension.
+    Only the owner, only for company-portal applications that are not finished yet."""
+
+    def get(self, request, pk):
+        app = get_object_or_404(JobApplication.objects.select_related("job__company", "cv", "user"), pk=pk, user=request.user)
+        if app.channel != "portal" or app.status != "needs_action":
+            return Response({"detail": "This application doesn't need the company form."}, status=400)
+        resp = Response(services.autofill_packet(app))
+        resp["Cache-Control"] = "no-store"
+        return resp
+
+
 class ApplicationActionView(APIView):
     """POST /applications/<id>/<action>/ — action: done (portal submitted) | withdraw."""
 
@@ -289,13 +305,19 @@ class FeaturedCompaniesView(APIView):
 
         today = timezone.localdate()
         live = Q(jobs__is_active=True) & (Q(jobs__deadline__isnull=True) | Q(jobs__deadline__gte=today))
-        from .logos import logo_url
-        qs = (Company.objects.annotate(open_jobs=Count("jobs", filter=live, distinct=True))
+        from .logos import logo_fallbacks, logo_url
+        from django.db.models import Case, IntegerField, Value, When
+        shown = live & ~(Q(jobs__external_id__startswith="nj:") & ~Q(jobs__apply_channel="email"))
+        # Bangladeshi employers only (remote-board companies abroad stay out), real logos first
+        qs = (Company.objects.annotate(open_jobs=Count("jobs", filter=shown & Q(jobs__remote=False), distinct=True),
+                                       remote_jobs=Count("jobs", filter=live & Q(jobs__remote=True), distinct=True),
+                                       has_logo=Case(When(logo_blob__isnull=False, then=Value(0)), default=Value(1), output_field=IntegerField()))
               .exclude(name__iendswith="(demo)")
-              .filter(Q(open_jobs__gt=0) | Q(featured=True) | ~Q(website="") | ~Q(careers_url=""))
-              .order_by("-featured", "-open_jobs", "name")[:150])
+              .filter(Q(open_jobs__gt=0) | Q(featured=True) | Q(auto_import=True, remote_jobs=0) | Q(is_partner=True))
+              .order_by("-featured", "has_logo", "-open_jobs", "name")[:150])
         out = [{"id": c.id, "name": c.name, "slug": c.slug, "color": c.color, "industry": c.industry, "city": c.city,
-                "website": c.website, "careers_url": c.careers_url, "logo": logo_url(c, request), "open_jobs": c.open_jobs,
+                "website": c.website, "careers_url": c.careers_url, "logo": logo_url(c, request), "logo_fallbacks": logo_fallbacks(c),
+                "open_jobs": c.open_jobs,
                 "is_partner": c.is_partner, "featured": c.featured} for c in qs]
         return Response(out)
 

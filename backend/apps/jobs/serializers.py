@@ -5,10 +5,15 @@ from .models import AutoApplySettings, Company, Job, JobApplication
 
 class CompanyMini(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
+    logo_fallbacks = serializers.SerializerMethodField()
+
+    def get_logo_fallbacks(self, c):
+        from .logos import logo_fallbacks
+        return logo_fallbacks(c)
 
     class Meta:
         model = Company
-        fields = ["id", "name", "slug", "city", "industry", "color", "is_partner", "website", "careers_url", "logo"]
+        fields = ["id", "name", "slug", "city", "industry", "color", "is_partner", "website", "careers_url", "logo", "logo_fallbacks"]
 
     def get_logo(self, c):
         """Only the company's real logo / site icon (logos.logo_url) — never a drawn placeholder."""
@@ -32,6 +37,9 @@ class JobSerializer(serializers.ModelSerializer):
                   "category"]
 
     def get_source_site(self, j):
+        return ""  # the site never names job boards on cards — every job applies from Sonarhorin or the company itself
+
+    def _board(self, j):
         """Job board the posting was taken from (shown as "via …"), "" for company career pages / ATS."""
         u = (j.source_url or "").lower()
         for host, name in (("nextjobz.com.bd", "NextJobz"), ("himalayas.app", "Himalayas"), ("jobicy.com", "Jobicy"), ("linkedin.com", "LinkedIn")):

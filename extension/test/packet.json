@@ -1,0 +1,1 @@
+{"application_id": 7, "job": "Junior Engineer", "company": "Portal Co", "apply_url": "http://127.0.0.1:8765/company.html", "fields": {"full_name": "Rafi Ahmed Khan", "first_name": "Rafi", "last_name": "Ahmed Khan", "email": "rafi@example.com"}, "cv": {"name": "Rafi_CV.pdf", "type": "application/pdf", "b64": "JVBERi0xLjQgdGVzdA=="}}

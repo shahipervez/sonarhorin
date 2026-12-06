@@ -96,7 +96,7 @@ def own_site(url):
 def fetch_real_logo(company, extra_urls=(), fetch=None):
     """Find and store a real logo on company.logo. Returns True when one was saved."""
     fetch = fetch or fetch_bytes
-    urls = [u for u in extra_urls if u and own_site(u)]
+    urls = [u for u in (*extra_urls, company.logo_source) if u and own_site(u) and u.startswith("http")]
     site = own_site((company.website or "").strip())
     if site:
         try:
@@ -137,7 +137,19 @@ def logo_url(company, request=None):
         return f"/api/jobs/logo/{company.slug}/?v={len(company.logo_blob)}"
     if request is not None and own_site(company.website) and "test" not in sys.argv:
         fetch_in_background(company)
+    if company.logo_source and own_site(company.logo_source) and company.logo_source.startswith("https://"):
+        return company.logo_source  # the logo in the company's own site header, until our copy is downloaded
     return ""
+
+
+def logo_fallbacks(company):
+    """The company's own site icons, tried by the browser in order when there's no stored logo yet."""
+    site = own_site(company.website or "")
+    if company.logo_blob or not site:
+        return []
+    p = urllib.parse.urlsplit(site)
+    base = f"https://{p.netloc}"
+    return [f"{base}/apple-touch-icon.png", f"{base}/favicon.ico"]
 
 
 # ---- on-demand download (non-blocking): the first visitor triggers it, failures are remembered for a day ----

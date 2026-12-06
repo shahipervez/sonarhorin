@@ -41,7 +41,7 @@ echo 🎉 Sonarhorin is LIVE!
 echo 🌐 Website: http://127.0.0.1:5173/
 echo 🔑 Demo job seeker: demo@prothom.dev / Prothom@2026
 echo ⚡ Admin: the email + password you just created -^> /admin-panel
-echo 💼 Jobs fill in by themselves (NextJobz first, about 40 min for all)
+echo 💼 Jobs fill in by themselves — company career portals first (progress shows on the Jobs page)
 echo Close this window to stop the frontend.
 echo ==========================================================
 call npm run dev -- --host 127.0.0.1 --port 5173 --strictPort

@@ -1,0 +1,38 @@
+<!doctype html><html><body>
+<!-- Greenhouse-style -->
+<form id="gh">
+  <label for="first_name">First Name *</label><input id="first_name" name="job_application[first_name]" type="text">
+  <label for="last_name">Last Name *</label><input id="last_name" name="job_application[last_name]" type="text">
+  <label for="email">Email *</label><input id="email" name="job_application[email]" type="text">
+  <label for="phone">Phone</label><input id="phone" name="job_application[phone]" type="text">
+  <label>Resume/CV <input type="file" id="resume" name="resume" style="display:none"></label>
+  <label>Cover Letter <input type="file" id="cover" name="cover_letter"></label>
+  <label for="q1">LinkedIn Profile</label><input id="q1" type="text">
+  <label for="q2">Website</label><input id="q2" type="text">
+  <label for="q3">Expected salary (BDT)</label><input id="q3" type="text">
+  <label for="q4">School</label><select id="q4"><option value="">--</option><option value="9">BRAC University</option><option value="12">International University of Business Agriculture and Technology (IUBAT)</option></select>
+</form>
+<!-- Lever-style: label wraps text + input, single name box -->
+<form id="lever">
+  <div class="application-question"><div class="application-label">Full name ✱</div><div class="application-field"><input type="text" name="name"></div></div>
+  <div class="application-question"><div class="application-label">Email ✱</div><div class="application-field"><input type="email" name="email"></div></div>
+  <div class="application-question"><div class="application-label">Phone</div><div class="application-field"><input type="text" name="phone"></div></div>
+  <div class="application-question"><div class="application-label">Current company</div><div class="application-field"><input type="text" name="org"></div></div>
+  <div class="application-question"><div class="application-label">GitHub URL</div><div class="application-field"><input type="text" name="urls[GitHub]"></div></div>
+  <div class="application-question"><div class="application-label">Additional information</div><div class="application-field"><textarea name="comments"></textarea></div></div>
+  <input type="file" name="resume">
+</form>
+<!-- generic BD careers form with placeholders only, one prefilled -->
+<form id="bd">
+  <input placeholder="Your Name" name="cand">
+  <input placeholder="Mobile Number" name="mob">
+  <input placeholder="Email address" name="mail" value="keep@me.com">
+  <input placeholder="CGPA" name="cg">
+  <input placeholder="Passing Year" name="py">
+  <input placeholder="Department / Subject" name="dep">
+  <input placeholder="Enter captcha" name="cap">
+  <input type="password" name="pw" placeholder="Password">
+  <button type="submit">Submit Application</button>
+</form>
+<input id="react" aria-label="Phone number" type="tel">
+</body></html>

@@ -1,0 +1,8 @@
+<!doctype html><html><body><h1>Fake Sonarhorin</h1><div id="log"></div>
+<script>
+const log=(t)=>document.getElementById('log').insertAdjacentHTML('beforeend','<p>'+t+'</p>');
+window.addEventListener('message',e=>{ if(e.data&&e.data.source==='sonarhorin-ext'){ log(JSON.stringify(e.data)); window.__ext=(window.__ext||[]).concat([e.data]);
+  if(e.data.type==='SUBMITTED') window.postMessage({source:'sonarhorin-page',type:'ACK',ids:e.data.ids},location.origin);} });
+window.applyNow=(p)=>window.postMessage({source:'sonarhorin-page',type:'APPLY',packet:p},location.origin);
+window.postMessage({source:'sonarhorin-page',type:'PING'},location.origin);
+</script></body></html>

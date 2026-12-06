@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { useLogo } from "../components/useLogo";
+import { applyWithExtension, useApplyExtension } from "../components/applyExtension";
 import { useAuth } from "../auth";
 import CategoryBoxes, { SUB_CATEGORIES } from "../components/CategoryBoxes";
 import CategoryDirectory from "../components/CategoryDirectory";
@@ -49,7 +51,7 @@ export const getCH = (L) => ({
   },
   email: {
     ic: "✉️",
-    t: L ? "ইমেইল আবেদন" : "Email apply",
+    t: L ? "সরাসরি আবেদন" : "Direct apply",
     d: L
       ? "আমরা তোমার সিভি ও কভার লেটার এইচআরের ইমেইলে পাঠিয়ে দেব।"
       : "We email HR your CV + a tailored cover letter. Replies come to you.",
@@ -152,7 +154,7 @@ function JobsBoard() {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
     api(`/api/jobs/${qs ? `?${qs}` : ""}`)
       .then(setData)
-      .catch(() => setData({ jobs: [], by_channel: {} }));
+      .catch(() => setData({ jobs: [], by_channel: {}, offline: true }));
     if (user) api("/api/jobs/matches/").then(setMatches).catch(() => {});
   }, [f, user]);
 
@@ -561,16 +563,7 @@ function JobsBoard() {
             </button>
           </div>
         )}
-        {data && data.jobs.length === 0 && (
-          <div className="jb-empty">
-            <span aria-hidden="true">🛰️</span>
-            <b>{f.company
-              ? (L ? "এই কোম্পানির এখন কোনো ফ্রেশার সার্কুলার নেই।" : "This company has no open fresher roles right now.")
-              : (L ? "এই ফিল্টারের সাথে এখন কোনো সার্কুলার নেই।" : "No jobs match these filters right now.")}</b>
-            <small>{L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় কোম্পানির পোর্টাল চেক করি। উপরের লিংক থেকে LinkedIn, Bdjobs, nextjobz-এও দেখে নিতে পারো।"
-              : "New openings appear here automatically — we check company career portals every hour. You can also look on LinkedIn, Bdjobs and nextjobz using the links above."}</small>
-          </div>
-        )}
+        {data && data.jobs.length === 0 && <EmptyJobs data={data} f={f} L={L} reload={load} />}
       </div>
 
       {/* Tutorial & Guidance Modal */}
@@ -694,10 +687,9 @@ function JobsBoard() {
 }
 
 export function CompanyLogo({ company, className = "clogo2" }) {
-  const [err, setErr] = useState(false);
-  // only the real logo from the API (downloaded from the company's own site) — never a drawn one
-  const src = !err ? company?.logo : "";
-  if (!src || err) {
+  // the company's own logo / site icon only — never a drawn one; initials when none loads
+  const [src, next, onLoad] = useLogo(company);
+  if (!src) {
     return (
       <span className={className} style={{ "--cc": company?.color || "#FFC23D" }}>
         {company?.name ? company.name[0] : "?"}
@@ -710,27 +702,73 @@ export function CompanyLogo({ company, className = "clogo2" }) {
         src={src}
         alt={company?.name || "Company"}
         loading="lazy"
-        onError={() => setErr(true)}
+        referrerPolicy="no-referrer"
+        onLoad={onLoad}
+        onError={next}
       />
     </span>
   );
 }
 
-/** Same search on the big job sites — we link out (their listings stay on their sites). Logos are each site's own icon. */
-function Elsewhere({ q, L, govt }) {
-  const e = encodeURIComponent(q);
-  const sites = govt ? [
+/** Empty list: say why — server not reachable, jobs still being imported (with live progress), or really nothing. */
+function EmptyJobs({ data, f, L, reload }) {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    if (data.offline) return undefined;
+    let alive = true;
+    const tick = () => api("/api/jobs/scraper/status/").then((s) => { if (alive) setSt(s); }).catch(() => {});
+    tick();
+    const t = setInterval(() => { tick(); reload(); }, 20000); // new jobs show up by themselves while importing
+    return () => { alive = false; clearInterval(t); };
+  }, [data.offline, reload]);
+  const p = st?.progress || {};
+  const importing = st && (st.is_running || !st.last_run);
+  const filtered = ["q", "kw", "cat", "company", "division", "direct", "channel"].some((k) => f[k]);
+  let icon = "🛰️", title, note;
+  if (data.offline) {
+    icon = "🔌";
+    title = L ? "সার্ভারের সাথে কানেক্ট হচ্ছে না।" : "Can't reach the server.";
+    note = L ? "ব্যাকএন্ড (Django, পোর্ট 8000) চালু আছে কিনা দেখো — start.sh / start.bat চালালে দুটোই চালু হয়।"
+      : "Check that the backend (Django on port 8000) is running — start.sh / start.bat starts both.";
+  } else if (importing && !filtered) {
+    icon = "⏳";
+    title = L ? "কোম্পানির ক্যারিয়ার পোর্টাল থেকে জব আনা হচ্ছে…" : "Bringing jobs in from company career portals…";
+    note = p.total
+      ? (L ? `${p.source || ""}: ${p.done}/${p.total} চেক হয়েছে${p.company ? ` — এখন ${p.company}` : ""}। জব এলে এখানে নিজে থেকেই দেখাবে।`
+        : `${p.source || ""}: ${p.done} of ${p.total} checked${p.company ? ` — now ${p.company}` : ""}. Jobs appear here by themselves.`)
+      : (L ? "প্রথমবার চালালে কয়েক মিনিট লাগে। জব এলে এখানে নিজে থেকেই দেখাবে।" : "The first run takes a few minutes. Jobs appear here by themselves.");
+  } else {
+    title = f.company
+      ? (L ? "এই কোম্পানির এখন কোনো ফ্রেশার সার্কুলার নেই।" : "This company has no open fresher roles right now.")
+      : (L ? "এই ফিল্টারের সাথে এখন কোনো সার্কুলার নেই।" : "No jobs match these filters right now.");
+    note = L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় কোম্পানির পোর্টাল চেক করি।"
+      : "New openings appear here automatically — we check company career portals every hour.";
+  }
+  return (
+    <div className="jb-empty">
+      <span aria-hidden="true">{icon}</span>
+      <b>{title}</b>
+      <small>{note}</small>
+      {importing && !filtered && p.total > 0 && (
+        <div className="jb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
+          <i style={{ width: `${Math.round((100 * p.done) / p.total)}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Official government job sites (other job boards are not linked: every job here is applied to from Sonarhorin). */
+function Elsewhere({ L, govt }) {
+  if (!govt) return null;
+  const sites = [
     ["BPSC (BCS)", "bpsc.gov.bd", "https://bpsc.gov.bd/"],
     ["Teletalk All Jobs", "teletalk.com.bd", "https://alljobs.teletalk.com.bd/"],
     ["Bangladesh Bank", "bb.org.bd", "https://erecruitment.bb.org.bd/"],
-  ] : [
-    ["LinkedIn", "linkedin.com", `https://www.linkedin.com/jobs/search/?keywords=${e}&location=Bangladesh`],
-    ["Bdjobs", "bdjobs.com", `https://jobs.bdjobs.com/jobsearch.asp?txtsearch=${e}`],
-    ["nextjobz", "nextjobz.com.bd", `https://www.google.com/search?q=site%3Anextjobz.com.bd+${e}`],
   ];
   return (
     <div className="jb-else">
-      <span>{govt ? (L ? "সরকারি চাকরির অফিসিয়াল সাইট:" : "Official government job sites:") : (L ? `"${q}" আরও দেখো:` : `More "${q}" jobs on:`)}</span>
+      <span>{L ? "সরকারি চাকরির অফিসিয়াল সাইট:" : "Official government job sites:"}</span>
       {sites.map(([name, host, url]) => (
         <a key={name} href={url} target="_blank" rel="noopener noreferrer">
           <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" loading="lazy" />{name}<i aria-hidden="true">↗</i>
@@ -753,7 +791,6 @@ function JobCard({ j, onOpen, L, CH }) {
           <p>
             {j.company.name}
             {j.company.is_partner && <span className="partner">✓ Partner</span>}
-            {j.source_site && <span className="jc-via"> · via {j.source_site}</span>}
           </p>
         </div>
       </header>
@@ -838,7 +875,28 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [app, setApp] = useState(null);
+  const [ext, extEv] = useApplyExtension();
+  const [extOpen, setExtOpen] = useState(false);
   const c = CH[j.channel];
+
+  useEffect(() => { // the extension saw the company's "thank you for applying" page
+    if (extEv?.type === "submitted" && app && extEv.ids.includes(app.id) && app.status !== "done") {
+      setApp({ ...app, status: "done" });
+      onApplied();
+      confetti();
+      toast(L ? "কোম্পানির সাইটে আবেদন জমা হয়েছে!" : "Submitted on the company's site — marked as applied.");
+    }
+  }, [extEv]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openCompanyForm = async (id) => {
+    setErr("");
+    try {
+      await applyWithExtension(id);
+      setExtOpen(true);
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
 
   useEffect(() => {
     api(`/api/jobs/${j.id}/preview/`)
@@ -870,6 +928,7 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
       });
       setApp(r);
       onApplied();
+      if (r.channel === "portal" && ext) await openCompanyForm(r.id);
       if (r.channel !== "portal" && r.status !== "needs_action") {
         const b = document.querySelector(".modal .btn-lime");
         const rc = b?.getBoundingClientRect();
@@ -972,9 +1031,9 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
                   ? "পাঠানো হচ্ছে…"
                   : "Sending…"
                 : pv.channel === "portal"
-                ? L
-                  ? "আবেদন প্রস্তুত করো →"
-                  : "Prepare my application →"
+                ? ext
+                  ? (L ? "কোম্পানির ফর্মে আবেদন করো — অটো-ফিল ⚡" : "Apply on the company form — autofill ⚡")
+                  : (L ? "আবেদন প্রস্তুত করো →" : "Prepare my application →")
                 : pv.channel === "email"
                 ? L
                   ? "এইচআরে পাঠাও ✉️"
@@ -1018,8 +1077,33 @@ export function ApplyModal({ j, onClose, onApplied, L, CH }) {
         )}
 
         {app && app.status === "needs_action" && app.error && <p className="small err">{app.error}</p>}
-        {app && (app.channel === "portal" || app.status === "needs_action") && packet && (
+        {app && (app.channel === "portal" || app.status === "needs_action") && ext && (
+          <div className="portal-steps ext-steps">
+            {app.status === "done" ? (
+              <p className="cert-note">{L ? "✓ কোম্পানির সাইটে জমা হয়েছে" : "✓ Submitted on the company's site"}</p>
+            ) : (
+              <>
+                <ol>
+                  <li><b>{extOpen ? (L ? "কোম্পানির ফর্ম নতুন ট্যাবে খুলেছে।" : "The company's form is open in a new tab.") : (L ? "কোম্পানির ফর্ম খোলো:" : "Open the company's form:")}</b>{" "}
+                    <button type="button" className="btn btn-ink sm" onClick={() => openCompanyForm(app.id)}>
+                      {extOpen ? (L ? "আবার খোলো ↗" : "Open again ↗") : (L ? "ফর্ম খোলো ↗" : "Open the form ↗")}
+                    </button>
+                  </li>
+                  <li>{L ? "ডান কোণের Sonarhorin প্যানেলে " : "In the Sonarhorin panel (bottom right) press "}<b>{L ? "“Fill the form”" : "Fill the form"}</b>{L ? " চাপো — তোমার তথ্য আর সিভি বসে যাবে।" : " — your details and CV go in."}</li>
+                  <li>{L ? "দেখে নাও, বাকি প্রশ্নের উত্তর দাও, তারপর কোম্পানির Submit চাপো। এখানে নিজে থেকেই “জমা হয়েছে” দেখাবে।" : "Check it, answer any extra questions, then press their Submit. It's marked applied here by itself."}</li>
+                </ol>
+                <button className="btn btn-out sm" onClick={done}>{L ? "আমি সাবমিট করেছি ✓" : "I've submitted it ✓"}</button>
+              </>
+            )}
+          </div>
+        )}
+        {app && (app.channel === "portal" || app.status === "needs_action") && packet && !ext && (
           <div className="portal-steps">
+            <div className="ext-cta">
+              <b>⚡ {L ? "এক ক্লিকে কোম্পানির ফর্ম পূরণ করো" : "Fill company forms in one click"}</b>
+              <span>{L ? "Sonarhorin Apply এক্সটেনশন বসাও — ফর্ম খুলবে, তোমার তথ্য আর সিভি নিজে থেকে বসবে।" : "Add the Sonarhorin Apply extension — it opens the form and puts in your details and CV."}</span>
+              <Link className="btn btn-lime sm" to="/apply-extension">{L ? "বসাও (১ মিনিট)" : "Install (1 min)"}</Link>
+            </div>
             <ol>
               <li>
                 <b>{L ? "কোম্পানির ক্যারিয়ার পোর্টাল ওপেন করো" : "Open the company portal"}</b>{" "}
@@ -1302,9 +1386,10 @@ export function Applications() {
       .then(setD)
       .catch(() => setD({ applications: [], counts: {} }));
 
+  const [ext, extEv] = useApplyExtension();
   useEffect(() => {
     load();
-  }, []);
+  }, [extEv]); // reload when the extension reports a submission
 
   const act = async (id, action) => {
     await api(`/api/jobs/applications/${id}/${action}/`, { method: "POST" });
@@ -1369,14 +1454,15 @@ export function Applications() {
               <div className="app-act">
                 {a.status === "needs_action" && (
                   <>
-                    <a
-                      className="btn btn-out sm"
-                      href={a.job.apply_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {L ? "পোর্টাল ↗" : "Portal ↗"}
-                    </a>
+                    {ext && a.channel === "portal" ? (
+                      <button className="btn btn-out sm" onClick={() => applyWithExtension(a.id).catch((x) => toast(x.message))}>
+                        {L ? "ফর্ম অটো-ফিল ⚡" : "Autofill form ⚡"}
+                      </button>
+                    ) : (
+                      <a className="btn btn-out sm" href={a.job.apply_url} target="_blank" rel="noopener noreferrer">
+                        {L ? "পোর্টাল ↗" : "Portal ↗"}
+                      </a>
+                    )}
                     <button className="btn btn-lime sm" onClick={() => act(a.id, "done")}>
                       {L ? "সাবমিট করেছি ✓" : "Mark submitted ✓"}
                     </button>

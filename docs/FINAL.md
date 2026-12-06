@@ -12,7 +12,7 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 | Jobs list: 60 per page, **Show more** button, total count, **All jobs / Fresher only (0–1 yr)** toggle | `/jobs` |
 | **Discover jobs by category**: 37 categories with real counts, division chips (Dhaka … Mymensingh + 🌍 Remote), live stats (live jobs, companies hiring, new in 24 h) | `/jobs` |
 | Galaxies on the home page show real per-category counts; **Garments Industry** and **Agriculture** catch factory / agro jobs by employer industry too | `/` |
-| Every card: real company logo (downloaded from the company's own website or uploaded by the verified employer, otherwise initials), "via NextJobz / Himalayas / Jobicy / LinkedIn", **Apply on …** opens the original posting | `/jobs` |
+| Every card: real company logo (downloaded from the company's own website or uploaded by the verified employer, otherwise initials); no job-board names; **Apply** sends by email, to the partner employer, or fills the company form with the Sonarhorin Apply extension | `/jobs` |
 | Never shows invented info: no guessed salaries, deadlines, skills or "no experience needed" when the posting doesn't say | everywhere |
 
 ### Job sources (all automatic)
@@ -22,11 +22,12 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 | **Himalayas** API | Remote jobs open to applicants in Bangladesh (worldwide or BD listed). Other countries' remote jobs only with `REMOTE_FILL_FOREIGN=1` | every 6 h | "via Himalayas", Apply link unchanged, expired jobs removed |
 | **Jobicy** API | Remote jobs | every 6 h | credit + original Apply URL |
 | **Company career pages / ATS** (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Recruitee, Workday, JobPosting pages) | 260+ companies incl. IT firms Polygon Technology, Flyte Solutions, Bondstein, Gotipath, Field Nation, Optimizely Bangladesh, plus foodpanda, Bolstar, CIMMYT, WaterAid, SNV, H&M / Primark sourcing offices — only their Bangladesh jobs | every hour | public APIs / schema.org data |
-| **LinkedIn** guest search | Bangladesh jobs | scheduler | `ENABLE_LINKEDIN_GUEST_SCRAPER=0` turns it off; jobs closed after 30 days |
 | **Employers on Sonarhorin** | Jobs posted in the employer panel | live after admin review | — |
 | **Permitted feeds** (`JobFeed` in Django admin) | Any RSS/Atom/JSON feed a site gives you permission for | every hour | only with "permission confirmed" ticked |
 
-**Bdjobs is not imported.** `jobs.bdjobs.com/robots.txt` says `User-agent: * Disallow: /` (only Google, Bing, Yahoo, Facebook may crawl) and Bdjobs has no public API. Using Firecrawl or any other tool doesn't change that. When Bdjobs gives you a feed (partnership), add it under **Django admin → Job feeds**, tick *permission confirmed*, and every Bdjobs job flows in automatically. Until then each category links out to Bdjobs and LinkedIn.
+**Bdjobs is not imported.** `jobs.bdjobs.com/robots.txt` says `User-agent: * Disallow: /` (only Google, Bing, Yahoo, Facebook may crawl) and Bdjobs has no public API. Using Firecrawl or any other tool doesn't change that. When Bdjobs gives you a feed (partnership), add it under **Django admin → Job feeds**, tick *permission confirmed*, and every Bdjobs job flows in automatically. Other job boards are not linked from the jobs page.
+
+**LinkedIn is not imported.** LinkedIn's User Agreement §8.2 forbids scrapers and bots, so the old guest scraper was removed (v11) and jobs it had saved are hidden/closed. Most companies that post on LinkedIn also publish the same jobs on their own career portal, which Sonarhorin reads.
 
 ### CV Studio (Jobsuit-style tailoring) — `/studio`
 * **Job match %** per requirement (✓ / ◐ / ✗) with the CV line that proves it, before → after.
@@ -64,6 +65,13 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 * Not possible: BRAC Bank and Samsung R&D post only on Bdjobs, whose robots.txt forbids reading it. "desh AI" couldn't be
   verified, so it isn't added. Email apply needs SMTP settings (see the table below).
 
+### Real company logos (v10.1)
+* Every listed employer has its official website (migration 0020) — that's where the logo and careers page are found.
+* A logo shows immediately: our stored copy → the logo in the company's own site header → its own site icon
+  (apple-touch-icon / favicon) — all from the company's own domain. Initials only when none of these loads.
+* The server downloads and stores the logo in the background (BD employers first; a failing site is retried after a day).
+* Only jobs you can apply to from Sonarhorin are taken from job boards; no board names are shown.
+
 ### Interview Coach — timed mock interview (`/coach` → ⏱ Timed mock interview)
 * **Round 1 · rapid-fire:** 8 multiple-choice questions, **4 seconds each** — built from the job itself (its real requirements and
   duties), the job's skills (Excel, SQL, accounting, marketing, networking …) and interview judgement. Right answer → the next
@@ -91,6 +99,24 @@ Internships (Rafi's story), Startup, Interview Coach (voice), Network (posts, li
 * **✨ Design it for me** (describe the site → template + colour) and **🎲 Surprise me**.
 
 ---
+
+### Apply from Sonarhorin on company portals — the Sonarhorin Apply extension (v11)
+
+Jobs whose company only takes applications on its own form (`portal` channel) are applied to from Sonarhorin with the
+**Sonarhorin Apply** Chrome extension (`extension/`, download at `/apply-extension`):
+
+1. Job page → **Apply** → *Apply on the company form — autofill*. Sonarhorin creates the application, fetches
+   `GET /api/jobs/applications/<id>/autofill/` (owner only, `no-store`) and the extension opens the company's form.
+2. The Sonarhorin panel on that page → **Fill the form**: name, email, phone, LinkedIn, GitHub, portfolio, university,
+   major, graduation year, CGPA, cover letter, CV file. Works in embedded Greenhouse/Lever iframes and single-page forms.
+   Never overwrites typed values; skips password, captcha, salary, ID, gender and similar boxes.
+3. The candidate presses the company's Submit. The "thank you for applying" page marks the application **done** on
+   Sonarhorin (or "I've submitted it").
+
+The server never posts to company sites and the extension never presses Submit. Tested end to end (real site + real
+extension in Chrome): `extension/test/e2e_site.py`; filler on Greenhouse/Lever/plain-form samples: `extension/test/run.py`.
+After changing the extension run `tools/pack_extension.sh` to refresh `frontend/public/sonarhorin-apply.zip`.
+For a custom domain, add it to `content_scripts[0].matches` in `extension/manifest.json`.
 
 ## 2. Run it on your computer
 
@@ -146,7 +172,7 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 | `REMOTE_FILL_FOREIGN` / `MIN_OPEN_JOBS` | 0 / 10000 | set `REMOTE_FILL_FOREIGN=1` to also add remote jobs limited to other countries until there are `MIN_OPEN_JOBS` |
 | `NEXTJOBZ_PAGES_PER_RUN` | 1500 | new NextJobz pages per hourly cycle once full |
 | `HIMALAYAS_API_KEY`, `HIMALAYAS_PAGES_PER_RUN` | – / 150 | remote jobs |
-| `ENABLE_NEXTJOBZ`, `ENABLE_HIMALAYAS`, `ENABLE_JOBICY`, `ENABLE_LINKEDIN_GUEST_SCRAPER` | on | set `0` to switch a source off |
+| `ENABLE_NEXTJOBZ`, `ENABLE_HIMALAYAS`, `ENABLE_JOBICY` | on | set `0` to switch a source off |
 | `AUTO_SCRAPE_INTERVAL_MINUTES` | 60 | scheduler cycle |
 | `ANTHROPIC_API_KEY` | – | optional AI features (everything works without it) |
 | `EMAIL_BACKEND` | console | set `django.core.mail.backends.smtp.EmailBackend` in production so reset emails are really sent (locally they print in the terminal) |
@@ -156,7 +182,7 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 ---
 
 ## 4. Tests
-* Backend: `cd backend && python manage.py test` → **120 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
+* Backend: `cd backend && python manage.py test` → **123 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
 * Frontend: `cd frontend && npm run build`.
 
 ## 5. Not done yet
