@@ -54,7 +54,12 @@ SKILL_PATTERNS = [
 
 
 def clean_html_text(raw_html):
-    """Strip HTML tags and unescape entities into clean text."""
+    """HTML → text that keeps headings and bullet lists (see jobpage.html_to_text)."""
+    from .jobpage import html_to_text
+    return html_to_text(raw_html)
+
+
+def _old_clean_html_text(raw_html):
     if not raw_html:
         return ""
     text = re.sub(r"<style[^>]*>.*?</style>", "", raw_html, flags=re.S | re.I)

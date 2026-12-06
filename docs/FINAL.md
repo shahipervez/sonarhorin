@@ -46,6 +46,24 @@ Everything built so far, how to run it, and what happens to the jobs when you de
 * **Forgot password**: `/forgot-password` emails a one-time link (24 h, dies once used) → `/reset-password/<uid>/<token>`; all other sessions are signed out. The answer never reveals whether an email has an account; 8 requests/hour per IP.
 * Server checks every role on every request; Django admin is staff-only; refresh token lives only in an HttpOnly cookie.
 
+### Job page + direct apply (v10)
+* **Every job has its own page** — `/jobs/<id>`: the posting as the company wrote it, split into Responsibilities, Skills &
+  requirements, Soft skills, Qualifications, Benefits and How to apply (headings and bullet lists are kept on import),
+  the company card, similar jobs, and Tailor CV / mock interview shortcuts.
+* **Apply on Sonarhorin** — the application leaves from Sonarhorin when the company gives a way to receive it:
+  e-mail (the posting says "send your CV to …" → CV + cover letter go to that address, replies to the candidate),
+  the company's own ATS (Greenhouse / Lever key), or a partner employer's dashboard. These jobs show **⚡ Direct apply**,
+  and the jobs list has a **Direct apply only** filter. Other jobs: the candidate prepares CV + letter here and submits on the
+  company's own page (never Bdjobs); Sonarhorin tracks it.
+* **Companies** (migration 0018): all listed IT firms, e-commerce, fintech, banks, NBFIs, insurers, groups, telecom and MNCs
+  (≈300 on auto-import). Checked sources: Therap → Trakstar Hire, Ollyo/JoomShaper → Factorial, ShopUp → SmartRecruiters,
+  Pathao → careers.pathao.com, Unilever/Citi → Bangladesh job lists, Grameenphone → Telenor careers; bKash and BJIT take CVs by
+  e-mail. The rest are found from their website on the first import (Factorial, Trakstar, Teamtailor, Zoho Recruit, BambooHR,
+  Breezy, Personio, Keka boards are recognised too). Company job pages without schema.org data are read from the page itself
+  (robots.txt respected).
+* Not possible: BRAC Bank and Samsung R&D post only on Bdjobs, whose robots.txt forbids reading it. "desh AI" couldn't be
+  verified, so it isn't added. Email apply needs SMTP settings (see the table below).
+
 ### Interview Coach — timed mock interview (`/coach` → ⏱ Timed mock interview)
 * **Round 1 · rapid-fire:** 8 multiple-choice questions, **4 seconds each** — built from the job itself (its real requirements and
   duties), the job's skills (Excel, SQL, accounting, marketing, networking …) and interview judgement. Right answer → the next
@@ -138,7 +156,7 @@ Frontend: push to GitHub → Vercel builds `frontend/`. `vercel.json` proxies `/
 ---
 
 ## 4. Tests
-* Backend: `cd backend && python manage.py test` → **112 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
+* Backend: `cd backend && python manage.py test` → **120 tests, all pass** (roles & permissions, employer → admin → seeker flow, importers against real NextJobz / Himalayas data shapes, CV match engine, portfolio).
 * Frontend: `cd frontend && npm run build`.
 
 ## 5. Not done yet

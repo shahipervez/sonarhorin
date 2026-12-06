@@ -116,6 +116,7 @@ function JobsBoard() {
     company: sp.get("company") || "",
     division: sp.get("division") || "",
     exp: sp.get("exp") || "",
+    direct: sp.get("direct") || "",
   });
   const [dirCat, setDirCat] = useState(null); // category picked in the directory list (any of the server's ids)
 
@@ -507,6 +508,13 @@ function JobsBoard() {
           </div>
         )}
 
+        <div className="jc-direct-row">
+          <button type="button" className={`jc-direct ${f.direct ? "on" : ""}`} aria-pressed={!!f.direct}
+            onClick={() => setF((o) => ({ ...o, direct: o.direct ? "" : "1" }))}
+            title={L ? "যে জবে সোনারহরিণ থেকেই আবেদন পৌঁছে যায় (ইমেইল / কোম্পানির সিস্টেম / পার্টনার)" : "Jobs where your application is delivered from Sonarhorin (email, the company's own system, partner)"}>
+            ⚡ {L ? "শুধু সরাসরি আবেদন" : "Direct apply only"}
+          </button>
+        </div>
         <p className="muted small">
           {data
             ? L
@@ -741,7 +749,7 @@ function JobCard({ j, onOpen, L, CH }) {
       <header>
         <CompanyLogo company={j.company} />
         <div>
-          <h3>{j.title}</h3>
+          <h3><Link to={`/jobs/${j.id}`}>{j.title}</Link></h3>
           <p>
             {j.company.name}
             {j.company.is_partner && <span className="partner">✓ Partner</span>}
@@ -777,6 +785,7 @@ function JobCard({ j, onOpen, L, CH }) {
         ))}
       </div>
       <footer>
+        <Link className="jc-more" to={`/jobs/${j.id}`}>{L ? "বিস্তারিত" : "Details"} →</Link>
         {j.channel !== "portal" && (
           <span className={`chbadge ${c.cls}`} title={c.d}>
             {c.ic} {c.t}
@@ -790,15 +799,10 @@ function JobCard({ j, onOpen, L, CH }) {
           <span className="applied">
             ✓ {st === "sent" ? (L ? "ইমেইল পাঠানো হয়েছে" : "Emailed") : st === "done" ? (L ? "সাবমিট করা হয়েছে" : "Submitted") : (L ? "আবেদন সম্পন্ন" : "Applied")}
           </span>
-        ) : j.channel === "portal" && j.apply_url ? (
-          <span className="jc-apply">
-            <button className="btn btn-out sm" onClick={onOpen} title={L ? "সিভি + কভার লেটার তৈরি করে আবেদন ট্র্যাক করো" : "Get your CV + cover letter ready and track it"}>
-              {L ? "প্রস্তুতি" : "Prepare"}
-            </button>
-            <a className="btn btn-ink sm" href={j.apply_url} target="_blank" rel="noopener noreferrer">
-              {j.source_site ? (L ? `${j.source_site}-এ আবেদন` : `Apply on ${j.source_site}`) : (L ? "কোম্পানির সাইটে আবেদন" : "Apply on company site")} ↗
-            </a>
-          </span>
+        ) : j.channel === "portal" ? (
+          <button className="btn btn-out sm" onClick={onOpen} title={L ? "এখানে সিভি + কভার লেটার তৈরি করো, কোম্পানির সাইটে জমা দাও — আমরা ট্র্যাক রাখব" : "Get your CV + cover letter ready here, submit on the company's site — we track it"}>
+            {L ? "আবেদন করো" : "Apply"} →
+          </button>
         ) : (
           <button className="btn btn-ink sm" onClick={onOpen}>
             {L ? "১-ট্যাপে আবেদন" : "Apply in 1 tap"}

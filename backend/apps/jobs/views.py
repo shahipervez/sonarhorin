@@ -19,6 +19,14 @@ def _my_apps(user):
 from .categories import CATEGORIES  # noqa: E402
 
 
+def direct_apply_q():
+    """Jobs whose application is delivered from Sonarhorin (same rule as Job.effective_channel, in SQL)."""
+    inbox = ~Q(apply_email="") | ~Q(company__apply_email="")
+    return (Q(apply_channel="partner", company__is_partner=True)
+            | (Q(apply_channel="ats", company__ats__in=("greenhouse", "lever")) & ~Q(company__ats_api_key="") & ~Q(external_id=""))
+            | (Q(apply_channel__in=("partner", "email")) & inbox))
+
+
 def open_jobs(exp=""):
     """Open jobs (deadline not passed). exp=fresher → only postings that say 0–1 year experience is enough."""
     qs = (Job.objects.filter(is_active=True).filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate()))
@@ -66,6 +74,8 @@ class JobListView(APIView):
             qs = qs.filter(hit)
         if (t := p.get("type")):
             qs = qs.filter(job_type=t)
+        if p.get("direct") in ("1", "true"):
+            qs = qs.filter(direct_apply_q())
         size = 60
         try:
             page = max(1, int(p.get("page", 1)))
@@ -95,11 +105,31 @@ class JobListView(APIView):
 
 
 class JobDetailView(APIView):
+    """The full job page: the posting split into sections, the company, how applying works, similar jobs."""
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, pk):
+        from .jobpage import facts, sections
         job = get_object_or_404(Job.objects.select_related("company"), pk=pk)
-        return Response(JobSerializer(job, context={"my_apps": _my_apps(request.user), "request": request}).data)
+        ctx = {"my_apps": _my_apps(request.user), "request": request}
+        data = JobSerializer(job, context=ctx).data
+        ch = job.effective_channel()
+        data["sections"] = sections(job.description, job.title)
+        data["facts"] = facts(job.description)
+        data["is_open"] = job.is_open
+        data["apply"] = {
+            "channel": ch,
+            "direct": ch in ("partner", "ats", "email"),
+            "to": job.inbox if ch == "email" else "",
+            "company_page": job.apply_url or job.company.careers_url,
+        }
+        c = job.company
+        data["company_info"] = {"about": c.about, "website": c.website, "industry": c.industry, "city": c.city,
+                                "open_jobs": c.jobs.filter(is_active=True).count(), "verified": c.verified}
+        same = open_jobs().filter(company=c).exclude(pk=job.pk)[:4]
+        like = open_jobs().filter(title__icontains=job.title.split()[0]).exclude(company=c).exclude(pk=job.pk)[:4] if job.title else []
+        data["similar"] = JobSerializer(list(same) + list(like), many=True, context=ctx).data
+        return Response(data)
 
 
 class PreviewView(APIView):

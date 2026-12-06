@@ -123,6 +123,8 @@ def parse_job_page(page_html):
         "posted": A._date(ld["datePosted"]) if ld.get("datePosted") else None,
         "skills": (own_skills or extract_skills(title, text))[:12], "majors": infer_majors(title)[:120],  # title only — descriptions mention unrelated words
         "job_type": job_type, "category_hint": str(ld.get("occupationalCategory") or "")[:80],
+        # the employer's own "send your CV to …" address (a fact, not NextJobz's text) → apply from Sonarhorin by email
+        "apply_email": __import__("apps.jobs.jobpage", fromlist=["x"]).find_apply_email(text),
     }
 
 
@@ -194,7 +196,8 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
         posted = info["posted"] or (A._date(mod) if mod else now)
         fields = {"title": info["title"], "location": info["location"], "remote": bool(re.search(r"remote", info["location"], re.I)),
                   "job_type": info["job_type"], "majors": info["majors"], "experience_max_years": min(info["years"], 30),
-                  "experience_stated": info["stated"], "description": "", "requirements": info["skills"], "apply_channel": "portal",
+                  "experience_stated": info["stated"], "description": "", "requirements": info["skills"],
+                  "apply_channel": "email" if info.get("apply_email") else "portal", "apply_email": info.get("apply_email", ""),
                   "apply_url": url[:200], "source": "import", "source_url": url[:200], "posted_at": posted,
                   "deadline": info["deadline"], "is_active": True}
         existing = Job.objects.filter(external_id=ext).first()

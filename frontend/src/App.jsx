@@ -21,6 +21,7 @@ const CVJudge = lazy(() => import("./pages/CVJudge"));
 const QuickTest = lazy(() => import("./pages/QuickTest"));
 const Interview = lazy(() => import("./pages/Interview"));
 const Jobs = lazy(() => import("./pages/Jobs"));
+const JobDetail = lazy(() => import("./pages/JobDetail"));
 const Applications = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.Applications })));
 const Internships = lazy(() => import("./pages/Internships"));
 const Programs = lazy(() => import("./pages/Programs"));
@@ -99,6 +100,7 @@ export default function App() {
             <Route path="/quick-test" element={P(<QuickTest />)} />
             <Route path="/interview" element={P(<Interview />)} />
             <Route path="/jobs" element={<Jobs />} />
+            <Route path="/jobs/:id" element={<JobDetail />} />
             <Route path="/internships" element={<Internships />} />
             <Route path="/applications" element={P(<Applications />)} />
             <Route path="/programs" element={<Programs />} />

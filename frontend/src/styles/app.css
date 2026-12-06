@@ -699,3 +699,10 @@ details.qa p{font-size:14px;margin-top:8px}
 .jcard footer>.chbadge+.jc-apply{width:auto;margin-left:auto}
 .jcard footer .btn{font-size:13.5px;padding:10px 14px;line-height:1.2;white-space:nowrap;justify-content:center}
 .jc-apply a.btn{flex:1;text-decoration:none}
+
+/* job cards on /jobs open this page */
+.jcard h3 a{color:inherit;text-decoration:none}.jcard h3 a:hover{color:var(--green)}
+.jc-more{font:700 13px var(--sans);color:var(--green);text-decoration:none;margin-right:auto}
+.jc-direct-row{margin:4px 0 6px}
+.jc-direct{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);font:700 13px var(--sans);color:var(--ink2);cursor:pointer}
+.jc-direct.on{background:var(--green);border-color:var(--green);color:#fff}

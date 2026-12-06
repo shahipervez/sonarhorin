@@ -127,7 +127,8 @@ def import_feed(feed, now=None):
             seen.append(ext)
             fields = {"title": title[:160], "location": (loc or "Bangladesh")[:100], "remote": bool(re.search(r"remote", loc, re.I)),
                       "job_type": A._job_type(title, text, ""), "majors": A.infer_majors(title)[:120], "experience_max_years": years, "experience_stated": stated,
-                      "description": text, "requirements": A.extract_skills(title, text), "apply_channel": "portal",
+                      "description": text, "requirements": A.extract_skills(title, text),
+                      "apply_channel": "email" if A.find_apply_email(text) else "portal", "apply_email": A.find_apply_email(text),
                       "apply_url": it["url"][:200], "source": "import", "source_url": it["url"][:200],
                       "posted_at": A._date(it["date"]) if it["date"] else now, "deadline": deadline, "is_active": True}
             _, created = Job.objects.update_or_create(company=company, external_id=ext, defaults=fields)
