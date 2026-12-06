@@ -1,5 +1,7 @@
 # সোনারহরিণ (Sonarhorin) — First jobs for freshers in Bangladesh
 
+> **Final version (v1.0): feature list, run & deploy guide, and how the jobs fill themselves → [docs/FINAL.md](docs/FINAL.md)**
+
 Django REST API + React (Vite) app. Story-format landing page that first asks Job / Internship / Startup, two animated films with voices, and these tools:
 
 | # | Feature | Where | How it works |

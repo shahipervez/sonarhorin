@@ -118,9 +118,7 @@ def import_feed(feed, now=None):
                 stats["skipped"] += 1
                 continue
             years = A.experience_years(text)
-            if years > A.FRESHER_MAX_YEARS:
-                stats["skipped"] += 1
-                continue
+            stated = years > 0 or bool(A.FRESHER_WORDS.search(text))
             deadline = A._date(it["deadline"]).date() if it["deadline"] else None
             if deadline and deadline < timezone.localdate():
                 stats["skipped"] += 1
@@ -128,8 +126,9 @@ def import_feed(feed, now=None):
             ext = prefix + hashlib.sha1((it["id"] or it["url"]).encode()).hexdigest()[:24]
             seen.append(ext)
             fields = {"title": title[:160], "location": (loc or "Bangladesh")[:100], "remote": bool(re.search(r"remote", loc, re.I)),
-                      "job_type": A._job_type(title, text, ""), "majors": A.infer_majors(title, text)[:120], "experience_max_years": years,
-                      "description": text, "requirements": A.extract_skills(title, text), "apply_channel": "portal",
+                      "job_type": A._job_type(title, text, ""), "majors": A.infer_majors(title)[:120], "experience_max_years": years, "experience_stated": stated,
+                      "description": text, "requirements": A.extract_skills(title, text),
+                      "apply_channel": "email" if A.find_apply_email(text) else "portal", "apply_email": A.find_apply_email(text),
                       "apply_url": it["url"][:200], "source": "import", "source_url": it["url"][:200],
                       "posted_at": A._date(it["date"]) if it["date"] else now, "deadline": deadline, "is_active": True}
             _, created = Job.objects.update_or_create(company=company, external_id=ext, defaults=fields)

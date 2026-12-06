@@ -38,6 +38,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Company, Job
+from .jobpage import find_apply_email
 from .scraper import clean_html_text, extract_skills, infer_job_type, infer_majors
 
 log = logging.getLogger("sonarhorin.ats")
@@ -45,6 +46,7 @@ UA = "SonarhorinJobsBot/1.0 (+https://sonarhorin.com; jobs@sonarhorin.com)"
 SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "workday", "careerpage")
 DIRECT_APPLY = ("greenhouse", "lever")
 FRESHER_MAX_YEARS = 1
+FRESHER_WORDS = re.compile(r"\bfreshers?\b|no (prior )?experience|entry[- ]level|fresh graduates?|0\s*(?:-|to)\s*1\s*years?", re.I)
 BD_RX = re.compile(r"bangladesh|dhaka|chatt?ogram|chittagong|sylhet|khulna|rajshahi|gazipur|narayanganj|\bbd\b", re.I)
 REMOTE_RX = re.compile(r"\bremote\b|anywhere|work from home", re.I)
 EXP_RX = re.compile(r"(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)", re.I)
@@ -215,7 +217,12 @@ def fetch_recruitee(slug):
 # ---- the company's own careers page: schema.org JobPosting (JSON-LD), robots.txt respected ----
 LD_RX = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
 LINK_RX = re.compile(r'href=["\']([^"\'#]+)["\']', re.I)
-JOBLINK_RX = re.compile(r"/(jobs?|careers?|vacanc(y|ies)|openings?|positions?)/[^/?]+", re.I)
+JOBLINK_RX = re.compile(r"/(jobs?|careers?|vacanc(y|ies)|openings?|positions?|job[-_]postings?|job[-_]details?|jobdetails?|"
+                        r"circulars?|opportunit(y|ies)|recruitment)/[^/?#]+|[?&]p=\d+$|/job[-_][\w-]+", re.I)
+SKIP_LINK_RX = re.compile(r"/(about|contact|privacy|terms|login|signin|sign-in|register|category|tag|author|page/\d|feed|wp-|cdn-cgi|"
+                          r"blog|news|events?|products?|services?|cart|search)\b|\.(pdf|jpe?g|png|webp|svg|zip|docx?)$|^mailto:|^tel:", re.I)
+CAREER_HOST_RX = re.compile(r"(^|\.)(careers?|jobs?|recruit\w*|hire|apply)\.|\.(factorialhr|teamtailor|recruiterbox|trakstar|zohorecruit|breezy|"
+                            r"bamboohr|freshteam|personio|keka|darwinbox|recruitee)\.", re.I)
 
 
 def robots_allows(url):
@@ -245,7 +252,7 @@ def _ld_postings(html_text):
                     walk(o[k])
     for raw in LD_RX.findall(html_text or ""):
         try:
-            walk(json.loads(raw.strip()))
+            walk(json.loads(raw.strip(), strict=False))  # many sites put raw line breaks inside JSON strings
         except ValueError:
             continue
     return found
@@ -266,7 +273,7 @@ def _ld_location(p):
     return "; ".join(x for x in parts if x)
 
 
-def fetch_careerpage(url, max_pages=25):
+def fetch_careerpage(url, max_pages=30, company_name=""):
     if not url:
         raise RuntimeError("No careers_url set")
     if not robots_allows(url):
@@ -274,21 +281,40 @@ def fetch_careerpage(url, max_pages=25):
     st, page = http(url, headers={"Accept": "text/html"})
     if st != 200 or not isinstance(page, str):
         raise RuntimeError(f"Careers page answered {st}")
+    from .jobpage import html_posting
     postings = [(p, url) for p in _ld_postings(page)]
-    if not postings:  # listing page without JSON-LD → follow job links on the same site
+    plain = []  # job pages without schema.org data, read from the page itself
+    if not postings:  # listing page without JSON-LD → follow job links on the company's own site
         host = urllib.parse.urlsplit(url).netloc
+        careers_host = bool(CAREER_HOST_RX.search(host + "."))
         links = []
         for h in LINK_RX.findall(page):
-            u = urllib.parse.urljoin(url, htmllib.unescape(h))
-            if urllib.parse.urlsplit(u).netloc == host and JOBLINK_RX.search(u) and u not in links and u.rstrip("/") != url.rstrip("/"):
+            u = urllib.parse.urljoin(url, htmllib.unescape(h)).split("#")[0]
+            if urllib.parse.urlsplit(u).netloc != host or u in links or u.rstrip("/") == url.rstrip("/") or SKIP_LINK_RX.search(u):
+                continue
+            path = urllib.parse.urlsplit(u).path.strip("/")
+            if JOBLINK_RX.search(u) or (careers_host and path and "/" not in path and len(path) > 8 and "-" in path):
                 links.append(u)
         for u in links[:max_pages]:
             if not robots_allows(u):
                 continue
             st, sub = http(u, headers={"Accept": "text/html"})
             if st == 200 and isinstance(sub, str):
-                postings += [(p, u) for p in _ld_postings(sub)]
+                found = _ld_postings(sub)
+                if found:
+                    postings += [(p, u) for p in found]
+                else:
+                    hp = html_posting(u, sub, company_name)
+                    if hp:
+                        plain.append(hp)
     out = []
+    for hp in plain:
+        if hp["deadline"] and hp["deadline"] < timezone.localdate():
+            continue
+        out.append({"external_id": "cp:" + uuid.uuid5(uuid.NAMESPACE_URL, hp["source"]).hex[:24], "title": hp["title"],
+                    "location": hp["location"], "remote": bool(REMOTE_RX.search(hp["location"])), "description": hp["description"],
+                    "apply_url": hp["apply_url"], "source_url": hp["source"], "posted_at": timezone.now(), "commitment": hp["commitment"],
+                    "deadline": hp["deadline"]})
     for p, src in postings:
         valid = p.get("validThrough")
         if valid and _date(valid) < timezone.now():
@@ -358,10 +384,25 @@ ATS_PATTERNS = [
     ("ashby", re.compile(r"jobs\.ashbyhq\.com/([\w.%-]+)")),
     ("recruitee", re.compile(r"https?://([\w-]+)\.recruitee\.com")),
 ]
+# hosted job boards whose public pages we read like a careers page (their job pages carry the posting)
+BOARD_PAGES = re.compile(r"https?://([\w-]+)\.(factorialhr\.com|teamtailor\.com|recruiterbox\.com|hire\.trakstar\.com|zohorecruit\.com"
+                         r"|breezy\.hr|bamboohr\.com|freshteam\.com|jobs\.personio\.(?:de|com)|keka\.com|careers-page\.com)", re.I)
+BOARD_PATH = {"teamtailor.com": "/jobs", "bamboohr.com": "/careers", "zohorecruit.com": "/jobs/Careers", "keka.com": "/careers"}
 NOT_SLUGS = {"embed", "api", "v1", "jobs", "js", "en", "www", "careers", "static", "assets", "widget"}
 CAREER_LINK_RX = re.compile(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', re.I | re.S)
 CAREER_WORD_RX = re.compile(r"career|jobs?\b|vacanc|recruit|join[- ]us|work[- ]with[- ]us|চাকরি|ক্যারিয়ার", re.I)
 COMMON_PATHS = ("/careers", "/career", "/jobs", "/en/careers", "/about/careers", "/about-us/careers", "/career-opportunities")
+
+
+def board_url(html_text):
+    """The listing URL of a hosted job board the page links to (Factorial, Trakstar, Teamtailor, Zoho, BambooHR…)."""
+    m = BOARD_PAGES.search(html_text or "")
+    if not m or m.group(1).lower() in NOT_SLUGS | {"app", "help", "support", "blog"}:
+        return ""
+    host = f"{m.group(1)}.{m.group(2)}"
+    if "recruiterbox" in host:  # Recruiterbox is now Trakstar Hire
+        host = f"{m.group(1)}.hire.trakstar.com"
+    return f"https://{host}{BOARD_PATH.get(m.group(2).lower(), '/')}"
 
 
 def detect_ats(html_text):
@@ -397,6 +438,11 @@ def discover(company):
         if st != 200 or not isinstance(page, str):
             continue
         hit = detect_ats(page)
+        board = "" if hit else board_url(url + " " + page)
+        if board:
+            company.ats, company.ats_slug, company.careers_url = "careerpage", "", board[:200]
+            company.save(update_fields=["ats", "ats_slug", "careers_url"])
+            return ("careerpage", "")
         if hit:
             company.ats, company.ats_slug = hit
             if not company.careers_url or company.careers_url not in tried:
@@ -443,7 +489,7 @@ def import_company(company, now=None):
         except Exception as exc:
             log.info("discovery failed for %s: %s", company, exc)
     if company.ats == "careerpage":
-        fetch, arg = fetch_careerpage, company.careers_url
+        fetch, arg = (lambda u: fetch_careerpage(u, company_name=company.name)), company.careers_url
     else:
         fetch, arg = FETCHERS.get(company.ats), company.ats_slug
     if not fetch or not arg:
@@ -472,18 +518,25 @@ def import_company(company, now=None):
                 stats["skipped"] += 1
                 continue
             years = experience_years(text)
-            if years > FRESHER_MAX_YEARS:  # this is a fresher-only site
-                stats["skipped"] += 1
-                continue
+            # every Bangladesh job is kept (the site has a "Fresher only" filter); say "see posting" when unknown
+            stated = years > 0 or bool(FRESHER_WORDS.search(text))
             seen.append(p["external_id"])
+            email = find_apply_email(text)  # "send your CV to hr@…" → direct apply by email from Sonarhorin
             fields = {
                 "title": p["title"][:160], "location": (p["location"] or company.city or "Bangladesh")[:100], "remote": p["remote"],
-                "job_type": _job_type(p["title"], text, p["commitment"]), "majors": infer_majors(p["title"], text)[:120],
-                "experience_max_years": years, "description": text, "requirements": extract_skills(p["title"], text),
-                "apply_channel": channel, "apply_url": p["apply_url"][:200], "source": "import", "source_url": p["apply_url"][:200],
-                "posted_at": p["posted_at"], "is_active": True,
+                "job_type": _job_type(p["title"], text, p["commitment"]), "majors": infer_majors(p["title"])[:120],
+                "experience_max_years": years, "experience_stated": stated, "description": text, "requirements": extract_skills(p["title"], text),
+                "apply_channel": channel if channel == "ats" or not email else "email", "apply_email": email if channel != "ats" else "",
+                "apply_url": p["apply_url"][:200], "source": "import", "source_url": (p.get("source_url") or p["apply_url"])[:200],
+                "is_active": True,
             }
-            job, created = Job.objects.update_or_create(company=company, external_id=p["external_id"], defaults=fields)
+            if p.get("deadline"):
+                fields["deadline"] = p["deadline"]
+            # keep the first-seen date for pages that don't publish one (otherwise every run would look "new")
+            job, created = Job.objects.update_or_create(company=company, external_id=p["external_id"], defaults=fields,
+                                                        create_defaults={**fields, "posted_at": p["posted_at"]})
+            if not created and p["external_id"].startswith(("gh:", "lv:", "wk:", "sr:", "ab:", "rc:", "wd:")) and job.posted_at != p["posted_at"]:
+                Job.objects.filter(pk=job.pk).update(posted_at=p["posted_at"])
             stats["created" if created else "updated"] += 1
         stats["closed"] = (Job.objects.filter(company=company, source="import", external_id__startswith=prefix, is_active=True)
                            .exclude(external_id__in=seen).update(is_active=False))

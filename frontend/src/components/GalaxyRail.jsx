@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { catOf, clamp01, hexA, toBn } from "../landing/hero/JobStarSky";
+import { clamp01, hexA, toBn } from "../landing/hero/JobStarSky";
 
 /**
  * GALAXY RAIL — the job categories as five small, living galaxies (replaces the big story boxes).
@@ -18,6 +18,11 @@ const SHAPES = {
   agriculture: { arms: 2, wind: 1.4, ring: 0.82, tilt: 0.46, rot: -0.15 },
   textile: { arms: 4, wind: 3.6, tilt: 0.6, rot: 0.2 },
   engineering: { arms: 2, wind: 1.9, ring: 0.95, teeth: 12, tilt: 0.44, rot: 0.75 },
+  govt: { arms: 4, wind: 1.2, ring: 0.7, tilt: 0.5, rot: 0 },           // pillared, orderly — like a capitol dome
+  bank: { arms: 2, wind: 3.2, bar: 0.4, tilt: 0.42, rot: 0.5 },         // tight barred spiral — a vault
+  ngo: { arms: 5, wind: 1.6, tilt: 0.62, rot: -0.4 },                   // many open arms reaching out
+  telecom: { arms: 1, wind: 2.8, ring: 0.6, tilt: 0.5, rot: 0.1 },      // a signal wave with a ring
+  pharma: { arms: 3, wind: 2.9, ring: 0.88, tilt: 0.55, rot: -0.6 },    // capsule-shaped ring
 };
 const TAU = Math.PI * 2;
 
@@ -140,7 +145,7 @@ const morph = (fn) => (document.startViewTransition && !matchMedia("(prefers-red
 
 const fmtPay = (j, L) => {
   const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : n);
-  if (!j.salary_min) return L ? "আলোচনা সাপেক্ষে" : "Negotiable";
+  if (!j.salary_min) return "";
   return `৳${toBn(k(j.salary_min), L)}${j.salary_max ? `–${toBn(k(j.salary_max), L)}` : "+"}`;
 };
 const daysTo = (d) => (d ? Math.ceil((new Date(d) - new Date()) / 864e5) : null);
@@ -152,11 +157,14 @@ export default function GalaxyRail({ items, L, counts = {}, introT0, onGo }) {
   const panel = useRef(null);
 
   useEffect(() => {
-    if (!sel || jobs) return;
-    api("/api/jobs/").then((d) => setJobs(d.jobs || [])).catch(() => setJobs([]));
-  }, [sel, jobs]);
+    if (!sel) return;
+    let live = true;
+    setJobs(null);
+    api(`/api/jobs/?cat=${encodeURIComponent(sel)}`).then((d) => live && setJobs(d.jobs || [])).catch(() => live && setJobs([]));
+    return () => { live = false; };
+  }, [sel]);
 
-  const list = useMemo(() => (jobs || []).filter((j) => catOf(j) === sel).slice(0, 9), [jobs, sel]);
+  const list = useMemo(() => (jobs || []).slice(0, 9), [jobs]);
   const cur = items.find((x) => x.id === sel);
 
   const choose = (s) => {
@@ -197,7 +205,8 @@ export default function GalaxyRail({ items, L, counts = {}, introT0, onGo }) {
                   <button type="button" key={j.id} className="gal-job" style={{ "--k": k }} onClick={() => nav(`/jobs?q=${encodeURIComponent(j.title)}`)}>
                     <span className="gal-job-star" aria-hidden="true">✦</span>
                     <span className="gal-job-logo" style={{ background: j.company?.color || cur.c }}>
-                      {j.company?.logo ? <img src={j.company.logo} alt="" /> : (j.company?.name || "?").slice(0, 2).toUpperCase()}
+                      {(j.company?.name || "?").slice(0, 2).toUpperCase()}
+                      {j.company?.logo && <img src={j.company.logo} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />}
                     </span>
                     <span className="gal-job-body">
                       <b>{j.title}</b>

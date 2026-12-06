@@ -23,6 +23,8 @@ class Company(models.Model):
     industry = models.CharField(max_length=80, blank=True)
     city = models.CharField(max_length=60, blank=True, default="Dhaka")
     color = models.CharField(max_length=7, default="#FFC23D")
+    about = models.TextField(blank=True, max_length=1500, help_text="Short company description (editable by its verified employers).")
+    verified = models.BooleanField(default=False, help_text="An admin checked this employer account belongs to the company.")
     is_partner = models.BooleanField(default=False, help_text="Receives applications directly inside Sonarhorin (1-click).")
     logo = models.ImageField(upload_to="logos/", blank=True, help_text="Square or wide PNG/SVG-like logo on a transparent background.")
     featured = models.BooleanField(default=False, help_text="Pin to the front of the Featured Companies strip.")
@@ -37,6 +39,9 @@ class Company(models.Model):
     ats_api_key = models.CharField(max_length=200, blank=True, help_text="SECRET. Given by the company (Greenhouse Job Board API key "
                                    "or Lever postings key) so candidates can apply in one click from Sonarhorin. Never exposed by the API.")
     last_imported_at = models.DateTimeField(null=True, blank=True)
+    logo_blob = models.BinaryField(null=True, blank=True, editable=False,
+                                   help_text="The real logo's bytes, kept in the database so it survives restarts/redeploys.")
+    logo_mime = models.CharField(max_length=40, blank=True, editable=False)
     website_lookup_at = models.DateTimeField(null=True, blank=True, help_text="When we last looked up the official website on Wikidata.")
     import_error = models.CharField(max_length=300, blank=True)
     logo_source = models.URLField(max_length=500, blank=True, help_text="Where the real logo was downloaded from (company site / favicon).")
@@ -65,6 +70,7 @@ class Job(models.Model):
     remote = models.BooleanField(default=False)
     majors = models.CharField(max_length=120, blank=True, help_text="Comma separated, blank = any major")
     experience_max_years = models.PositiveSmallIntegerField(default=0, help_text="0–1 = fresher friendly")
+    experience_stated = models.BooleanField(default=True, help_text="False when the posting doesn't say — the UI then shows 'see posting'")
     salary_min = models.PositiveIntegerField(null=True, blank=True, help_text="BDT / month")
     salary_max = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True)
@@ -78,6 +84,13 @@ class Job(models.Model):
     posted_at = models.DateTimeField(default=timezone.now)
     deadline = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    REVIEW = [("approved", "Live"), ("pending", "Waiting for review"), ("rejected", "Rejected")]
+    review = models.CharField(max_length=10, choices=REVIEW, default="approved", help_text="Employer-posted jobs wait for an admin.")
+    review_note = models.CharField(max_length=300, blank=True)
+    posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="posted_jobs")
+    updated_at = models.DateTimeField(auto_now=True, null=True)
+    apply_checked_at = models.DateTimeField(null=True, blank=True, editable=False,
+                                            help_text="When the posting was last read for a 'send your CV to …' address.")
 
     class Meta:
         ordering = ["-posted_at"]
@@ -97,6 +110,17 @@ class Job(models.Model):
     @property
     def is_open(self):
         return self.is_active and (self.deadline is None or self.deadline >= timezone.localdate())
+
+    AGGREGATORS = ("nextjobz.com.bd", "bdjobs.com", "linkedin.com", "himalayas.app", "jobicy.com")
+
+    @property
+    def best_apply_url(self):
+        """Where to finish a portal application: the company's own careers page beats a job-board copy of the post."""
+        own = self.company.careers_url
+        url = self.apply_url or own
+        if any(h in (url or "") for h in self.AGGREGATORS) and own and not any(h in own for h in self.AGGREGATORS):
+            return own
+        return url
 
     def effective_channel(self):
         """What actually happens when someone applies."""

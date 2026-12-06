@@ -12,8 +12,8 @@ export default function Login() {
   const [lang] = useLang();
   const L = lang === "bn" ? 1 : 0;
 
-  // loginMode: "user" (Phone Number) | "admin" (Gmail)
-  const [loginMode, setLoginMode] = useState("user");
+  // loginMode: "user" (job seeker) | "employer" — both sign in with the same accounts; each lands on their own dashboard
+  const [loginMode, setLoginMode] = useState(sp.get("as") === "employer" ? "employer" : "user");
   const [form, setForm] = useState({ identifier: "", password: "", remember: true });
   const [showPass, setShowPass] = useState(false);
   const [err, setErr] = useState("");
@@ -39,19 +39,14 @@ export default function Login() {
     setErr("");
   };
 
-  const fillPreset = (identifier, password, mode) => {
-    setLoginMode(mode);
-    setForm({ ...form, identifier, password });
-    setErr("");
-  };
-
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
     try {
-      await login(form.identifier.trim(), form.password);
-      const go = () => nav(sp.get("next") || "/me");
+      const u = await login(form.identifier.trim(), form.password);
+      const home = u?.role === "admin" ? "/admin-panel" : u?.role === "employer" ? "/employer" : "/me";
+      const go = () => nav(sp.get("next") || home);
       if (welcome.current) welcome.current.celebrate(go); else go();
       return;
     } catch (x) {
@@ -130,49 +125,14 @@ export default function Login() {
             {/* Title */}
             <h1 className="forest-card-title">{L ? "লগইন" : "Login"}</h1>
 
-            {/* Mode Switcher: User (Phone Number) vs Admin (Gmail) */}
-            <div className="forest-mode-switcher">
-              <button
-                type="button"
-                className={`forest-mode-chip ${loginMode === "user" ? "active" : ""}`}
-                onClick={() => switchMode("user")}
-              >
-                <span>📱 {L ? "ইউজার (ফোন)" : "User (Phone)"}</span>
+            {/* Who is signing in — same account system, each lands on their own dashboard */}
+            <div className="forest-mode-switcher" role="tablist">
+              <button type="button" role="tab" aria-selected={loginMode === "user"} className={`forest-mode-chip ${loginMode === "user" ? "active" : ""}`} onClick={() => switchMode("user")}>
+                <span>🎓 {L ? "চাকরিপ্রার্থী" : "Job seeker"}</span>
               </button>
-              <button
-                type="button"
-                className={`forest-mode-chip ${loginMode === "admin" ? "active" : ""}`}
-                onClick={() => switchMode("admin")}
-              >
-                <span>⚡ {L ? "অ্যাডমিন (জিমেইল)" : "Admin (Gmail)"}</span>
+              <button type="button" role="tab" aria-selected={loginMode === "employer"} className={`forest-mode-chip ${loginMode === "employer" ? "active" : ""}`} onClick={() => switchMode("employer")}>
+                <span>🏢 {L ? "নিয়োগকর্তা" : "Employer"}</span>
               </button>
-            </div>
-
-            {/* 1-Click Fast Test Pill */}
-            <div className="forest-quick-pill">
-              {loginMode === "user" ? (
-                <button
-                  type="button"
-                  className="forest-pill-action"
-                  onClick={() => fillPreset("01700000000", "demo1234", "user")}
-                >
-                  <span className="pill-dot" />
-                  <span className="pill-text">
-                    ⚡ {L ? "১-ক্লিক ডেমো ইউজার (01700000000)" : "1-Click Demo User (01700000000)"}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="forest-pill-action admin"
-                  onClick={() => fillPreset("admin@sonarhorin.com", "admin1234", "admin")}
-                >
-                  <span className="pill-dot admin" />
-                  <span className="pill-text">
-                    ⚡ {L ? "১-ক্লিক অ্যাডমিন (admin@sonarhorin.com)" : "1-Click Admin (admin@sonarhorin.com)"}
-                  </span>
-                </button>
-              )}
             </div>
 
             {/* Input Fields with Underlined Styling & Icons on the Right */}
@@ -180,27 +140,21 @@ export default function Login() {
               {/* Field 1: Phone / Email */}
               <div className="forest-field-group">
                 <label className="forest-field-label">
-                  {loginMode === "user"
-                    ? L
-                      ? "ফোন নম্বর"
-                      : "Phone Number"
-                    : L
-                    ? "ইমেইল / জিমেইল"
-                    : "Email"}
+                  {loginMode === "user" ? (L ? "ফোন নম্বর বা ইমেইল" : "Phone number or email") : (L ? "অফিসের ইমেইল" : "Work email")}
                 </label>
                 <div className="forest-input-wrap">
                   <input
-                    type={loginMode === "user" ? "tel" : "email"}
+                    type={loginMode === "user" ? "text" : "email"}
                     required
-                    placeholder={loginMode === "user" ? "01XXXXXXXXX" : "name@example.com"}
+                    placeholder={loginMode === "user" ? "01XXXXXXXXX or you@email.com" : "you@company.com"}
                     value={form.identifier}
                     onChange={(e) => setForm({ ...form, identifier: e.target.value })}
                     onFocus={() => welcome.current?.setMode("idle")}
-                    autoComplete={loginMode === "user" ? "tel" : "email"}
+                    autoComplete="username"
                     className="forest-line-input"
                   />
                   <span className="forest-input-icon">
-                    {loginMode === "user" ? "📱" : "✉"}
+                    {loginMode === "user" ? "👤" : "🏢"}
                   </span>
                 </div>
               </div>
@@ -246,9 +200,9 @@ export default function Login() {
                 <span>{L ? "মনে রাখো" : "Remember me"}</span>
               </label>
 
-              <span className="forest-forgot-link">
+              <Link to="/forgot-password" className="forest-forgot-link">
                 {L ? "পাসওয়ার্ড ভুলে গেছো?" : "Forgot Password?"}
-              </span>
+              </Link>
             </div>
 
             {/* Error Message */}
@@ -268,7 +222,7 @@ export default function Login() {
               <p>
                 {L ? "অ্যাকাউন্ট নেই? " : "Don't have an account? "}
                 <Link
-                  to={`/register${sp.get("next") ? `?next=${sp.get("next")}` : ""}`}
+                  to={`/register${loginMode === "employer" ? "?as=employer" : sp.get("next") ? `?next=${sp.get("next")}` : ""}`}
                   className="forest-reg-link"
                 >
                   {L ? "রেজিস্টার করুন" : "Register"}

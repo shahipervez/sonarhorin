@@ -223,6 +223,15 @@ export function ResumePicker({ resumes, setResumes, value, onChange, L }) {
 }
 
 /** Pick a fresher job from the board, or paste any job post. */
+/** Same title + company + place shows once (some employers list one opening under several requisitions). */
+function dedupe(list) {
+  const seen = new Set();
+  return list.filter((j) => {
+    const k = `${j.title}|${j.company?.name}|${j.location}`.toLowerCase();
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+}
+
 export function JobPicker({ value, onChange, L }) {
   const [mode, setMode] = useState(value?.job_id ? "board" : "paste");
   const [q, setQ] = useState("");
@@ -247,11 +256,11 @@ export function JobPicker({ value, onChange, L }) {
           <div className="cx-joblist">
             {jobs === null && <p className="cx-dim">…</p>}
             {jobs?.length === 0 && <p className="cx-dim">{L ? "কিছু পাওয়া যায়নি — পেস্ট করে দেখো।" : "Nothing found — paste the job instead."}</p>}
-            {jobs?.slice(0, 30).map((j) => (
+            {dedupe(jobs || []).slice(0, 30).map((j) => (
               <button type="button" key={j.id} className={`cx-job ${value?.job_id === j.id ? "on" : ""}`}
                 onClick={() => set({ job_id: j.id, job_title: j.title, company: j.company?.name || "", requirements: (j.requirements || []).map((r) => `- ${r}`).join("\n"), responsibilities: j.description || "" })}>
                 <span className="cx-logo" style={{ background: j.company?.color || "#FFC23D" }}>{(j.company?.name || "?")[0]}</span>
-                <span><b>{j.title}</b><small>{j.company?.name} · {j.location}</small></span>
+                <span><b title={j.title}>{j.title}</b><small>{j.company?.name} · {j.location}</small></span>
               </button>
             ))}
           </div>

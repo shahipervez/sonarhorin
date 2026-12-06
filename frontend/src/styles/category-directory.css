@@ -1,0 +1,28 @@
+.cd{margin:14px 0 6px;padding:16px 18px;border:1px solid #E2E8F0;border-radius:14px;background:#fff}
+.cd-stats{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:#475569}
+.cd-stats b{color:#0F172A;font-size:18px;margin-right:4px}
+.cd-divs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.cd-divs button{border:1px solid #E2E8F0;background:#F8FAFC;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;color:#1E293B}
+.cd-divs button small{color:#64748B}
+.cd-divs button.on{background:#0F172A;color:#fff;border-color:#0F172A}
+.cd-divs button.on small{color:#CBD5E1}
+.cd-divs button:disabled{opacity:.45;cursor:default}
+.cd-h{font-size:17px;margin:14px 0 8px;color:#0F172A}
+.cd-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 18px}
+@media (max-width:900px){.cd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.cd-grid{grid-template-columns:1fr}}
+.cd-grid button{width:100%;display:flex;align-items:center;gap:8px;padding:7px 8px;border:0;background:none;border-radius:8px;text-align:left;cursor:pointer;font-size:14px;color:#1E293B}
+.cd-grid button:hover:not(:disabled){background:#F1F5F9}
+.cd-grid button.on{background:#EEF2FF;color:#3730A3;font-weight:600}
+.cd-grid button:disabled{opacity:.5;cursor:default}
+.cd-ic{width:22px;text-align:center}
+.cd-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd-n{color:#64748B;font-variant-numeric:tabular-nums}
+.cd-more{margin-top:8px;border:0;background:none;color:#4F46E5;font-weight:600;cursor:pointer;padding:4px 0}
+.cd-note{margin:8px 0 0;font-size:12px;color:#94A3B8}
+.jc-via{color:#64748B;font-weight:400;font-size:.92em}
+.cd-exp{margin-left:auto;display:inline-flex;border:1px solid #E2E8F0;border-radius:999px;overflow:hidden}
+.cd-exp button{border:0;background:#fff;padding:5px 12px;font-size:13px;cursor:pointer;color:#334155}
+.cd-exp button.on{background:#0F172A;color:#fff}
+.jb-more{display:flex;justify-content:center;margin:18px 0 8px}
+.cd-importing{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13.5px}

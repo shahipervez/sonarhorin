@@ -19,6 +19,22 @@
 
 ---
 
+
+> **127.0.0.1:8000 vs 127.0.0.1:5173** — `:8000` is only the backend API (no pages). The website is
+> **http://127.0.0.1:5173/**. Opening `:8000` now just forwards you to the website; `:8000/admin/` is Django admin.
+
+## 🗺️ কোথায় কী খুলবেন (চালু হওয়ার পর)
+
+| Address | কী |
+|---|---|
+| **http://127.0.0.1:5173/** | ওয়েবসাইট |
+| http://127.0.0.1:5173/coach | Interview Coach → **⏱ Timed mock interview** |
+| http://127.0.0.1:5173/studio | CV Studio (CV tailor) |
+| http://127.0.0.1:5173/admin-panel | ওয়েবসাইটের ভেতরের অ্যাডমিন প্যানেল (রং, ইউজার, রিভিউ) |
+| **http://127.0.0.1:8000/admin/** | **ব্যাকএন্ড কন্ট্রোল সেন্টার** — সব কিছু যোগ / বদল: জব, কোম্পানি, ইউজার, সাইটের সব রং, Coach-এর প্রশ্ন ও টাইমিং |
+
+ব্যাকএন্ড অ্যাডমিনে লগইন = start script প্রথমবার যে অ্যাডমিন ইমেইল/পাসওয়ার্ড বানিয়েছে (`python manage.py createsuperuser`)।
+
 ## 🛠️ ম্যানুয়াল পদ্ধতি (টার্মিনাল দিয়ে চালাতে চাইলে)
 
 ### প্রয়োজনীয় সফটওয়্যার:
@@ -70,14 +86,13 @@ npm run dev
 
 ## 🔑 টেস্ট ও ডেমো অ্যাকাউন্ট ক্রেডেনশিয়াল:
 
-### ১. 📱 সাধারণ ইউজার একাউন্ট (Phone Number):
-- **ফোন নম্বর:** `01700000000`
-- **পাসওয়ার্ড:** `demo1234`
-*(অথবা রেজিস্ট্রেশন পেজে গিয়ে নিজের যেকোনো ফোন নম্বর দিয়ে নতুন অ্যাকাউন্ট খুলতে পারবেন)*
+### ১. 🎓 ডেমো জব-সিকার একাউন্ট
+- **ইমেইল:** `demo@prothom.dev`
+- **পাসওয়ার্ড:** `Prothom@2026`
+*(অথবা রেজিস্ট্রেশন পেজে নিজের ফোন নম্বর দিয়ে নতুন অ্যাকাউন্ট খুলুন)*
 
-### ২. ⚡ অ্যাডমিন একাউন্ট (Gmail / Email):
-- **জিমেইল:** `admin@sonarhorin.com`
-- **পাসওয়ার্ড:** `admin1234`
+### ২. ⚡ অ্যাডমিন একাউন্ট
+- প্রথমবার start script চালালে আপনার নিজের অ্যাডমিন ইমেইল + পাসওয়ার্ড চাইবে (`python manage.py createsuperuser`)। লগইন করলে সরাসরি `/admin-panel` এ যাবে।
 
 ---
 
@@ -157,3 +172,31 @@ site icon via Google's favicon service. Nothing is drawn.
   `python manage.py shell -c "from apps.jobs.wikidata import *; print(fill_missing_websites(200)); print(fetch_missing_logos(300))"`.
 - **Jobs per company, by category:** `/jobs?company=<slug>` groups the company's openings by category.
 - **LinkedIn / Bdjobs / nextjobz:** the jobs page links to the same search on those sites (their listings stay on their sites).
+
+
+## Authentic data only (v8)
+
+- **No invented jobs.** The `seed_real_corporate_openings` command (hand-written salaries, deadlines and descriptions) is
+  removed and migration `0012` deletes its jobs (`external_id` starting with `corp_`). Jobs come only from company job
+  boards/careers pages, permitted feeds, or employers/admins. Job cards show "Salary not listed" when a company didn't
+  publish one, link to the original posting, and "Apply on company site" opens the company's real application page.
+- **No drawn logos.** `frontend/public/logos/*.svg` (redrawn look-alikes) are removed. Real logos are downloaded from each
+  company's own website and **stored in the database** (`Company.logo_blob`), served at `/api/jobs/logo/<slug>/` — so they
+  survive Fly.io restarts (no disk) and `DJANGO_DEBUG=false` (which doesn't serve `/media/`). Run `python manage.py fetch_logos`
+  once after deploying; the scheduler keeps going hourly. An admin can also upload a company's official logo file.
+- **Network** is now LinkedIn-style: feed with posts (update / win / job lead / question / tip), likes, comments, and a
+  messaging dock with live chats and rooms. Admins can hide posts/comments.
+
+
+## v9 — more galaxies, govt jobs, IT firms, logo fixes, internship story
+
+- **Home galaxies:** 10 categories (IT, Business, Agriculture, Textile, Engineering, **Govt Jobs, Banking, NGO, Telecom,
+  Pharma & Health**). The made-up "42 open today" counts are gone — each galaxy shows its real number of open jobs.
+- **Govt jobs:** a `govt` category (ministries, BPSC/BCS, state banks, railway, power, police…) plus 15 government
+  employers. The jobs page links to the official sites (BPSC, Teletalk All Jobs, Bangladesh Bank e-recruitment).
+- **IT firms:** 24 more Bangladeshi IT firms / tech startups (REVE, Nascenia, ReliSource, Monstarlab, Kona, weDevs…).
+- **Logos:** a company's LinkedIn/Facebook page is never used as its website or logo (that's why LinkedIn's logo showed),
+  and the Google favicon fallback (blurry globe) is gone. `/api/jobs/logo/<slug>/` serves the real logo from the DB; if it
+  isn't downloaded yet it answers 404 (UI shows initials) and downloads it from the company's own site in the background.
+  Wikidata is now also asked for companies whose only "website" was a LinkedIn page.
+- **Internships:** the left "mission control" duplicate is replaced by Rafi's cartoon story; planets stay on the right.

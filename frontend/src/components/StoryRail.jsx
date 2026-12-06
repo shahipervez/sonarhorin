@@ -11,11 +11,16 @@ import { useLang } from "../i18n";
  */
 export const STORY_SETS = {
   job: [
-    { id: "it", icon: "💻", c: "#3B82F6", name: ["IT & Software", "আইটি ও সফটওয়্যার"], chip: ["৳35k–85k+", "৳৩৫k–৮৫k+"], major: "Computer Science & Engineering", query: "it developer software" },
-    { id: "business", icon: "📈", c: "#F59E0B", name: ["Business", "বিজনেস"], chip: ["৳25k–65k", "৳২৫k–৬৫k"], major: "Business Administration (BBA)", query: "business marketing sales finance" },
-    { id: "agriculture", icon: "🌾", c: "#10B981", name: ["Agriculture", "কৃষি"], chip: ["৳22k–52k", "৳২২k–৫২k"], major: "Agriculture & Agribusiness", query: "agriculture agritech farming" },
-    { id: "textile", icon: "🧵", c: "#8B5CF6", name: ["Textile", "টেক্সটাইল"], chip: ["৳25k–62k", "৳২৫k–৬২k"], major: "Textile Engineering", query: "textile garment merchandising" },
-    { id: "engineering", icon: "⚙️", c: "#EC4899", name: ["Engineering", "ইঞ্জিনিয়ারিং"], chip: ["৳28k–75k", "৳২৮k–৭৫k"], major: "Electrical & Electronic (EEE)", query: "engineering mechanical civil electrical" },
+    { id: "it", icon: "💻", c: "#3B82F6", name: ["IT & Software", "আইটি ও সফটওয়্যার"], chip: ["Dev · Data · QA", "ডেভ · ডেটা · কিউএ"], major: "Computer Science & Engineering", query: "it developer software" },
+    { id: "business", icon: "📈", c: "#F59E0B", name: ["Business", "বিজনেস"], chip: ["MTO · Sales · Finance", "এমটিও · সেলস · ফিন্যান্স"], major: "Business Administration (BBA)", query: "business marketing sales finance" },
+    { id: "agriculture", icon: "🌾", c: "#10B981", name: ["Agriculture", "কৃষি"], chip: ["Plant · Animal · Fish", "উদ্ভিদ · প্রাণী · মৎস্য"], major: "Agriculture & Agribusiness", query: "agriculture agritech farming" },
+    { id: "textile", icon: "🧵", c: "#8B5CF6", name: ["Garments Industry", "গার্মেন্টস ইন্ডাস্ট্রি"], chip: ["RMG · Knit · Woven", "আরএমজি · নিট · ওভেন"], major: "Textile Engineering", query: "garments textile merchandising" },
+    { id: "engineering", icon: "⚙️", c: "#EC4899", name: ["Engineering", "ইঞ্জিনিয়ারিং"], chip: ["EEE · Civil · Mech", "ইইই · সিভিল · মেক"], major: "Electrical & Electronic (EEE)", query: "engineering mechanical civil electrical" },
+    { id: "govt", chip: ["Official circulars", "সরকারি সার্কুলার"], icon: "🏛️", c: "#22C55E", name: ["Govt Jobs", "সরকারি চাকরি"], query: "government govt bcs" },
+    { id: "bank", chip: ["Officer & trainee", "অফিসার ও ট্রেইনি"], icon: "🏦", c: "#38BDF8", name: ["Banking", "ব্যাংকিং"], query: "bank banking finance" },
+    { id: "ngo", chip: ["Program & field", "প্রোগ্রাম ও ফিল্ড"], icon: "🤝", c: "#FB923C", name: ["NGO", "এনজিও"], query: "ngo development programme" },
+    { id: "telecom", chip: ["Network & sales", "নেটওয়ার্ক ও সেলস"], icon: "📡", c: "#A78BFA", name: ["Telecom", "টেলিকম"], query: "telecom network" },
+    { id: "pharma", chip: ["MPO, QC & health", "এমপিও, কিউসি, হেলথ"], icon: "💊", c: "#F472B6", name: ["Pharma & Health", "ফার্মা ও হেলথ"], query: "pharma medical health" },
   ],
   internship: [
     { id: "paid", icon: "💵", c: "#10B981", name: ["Paid", "পেইড"], chip: ["৳10k–25k / mo", "৳১০k–২৫k / মাস"], query: "paid" },
@@ -28,7 +33,7 @@ export const STORY_SETS = {
 
 export const storyLink = (kind, s) =>
   kind === "job"
-    ? `/jobs?major=${encodeURIComponent(s.major)}&cat=${s.id}`
+    ? `/jobs?cat=${s.id}`
     : `/internships?cat=${s.id}`;
 
 function StoryCard({ s, i, L, active, onOpen, onGo }) {

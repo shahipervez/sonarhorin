@@ -11,7 +11,7 @@ const SKIN = { a: "#E8B48A", b: "#D9A074", c: "#C98E63", d: "#F0C29C" };
 const MS = 4200;
 
 /* ---------------------------------------------------------------- a cartoon person (origin = between the feet) */
-function Person({ x = 0, y = 260, s = 1, flip = false, mood = "neutral", pose = "down", shirt = "#5B8DEF", pants = "#2F3A66",
+export function Person({ x = 0, y = 260, s = 1, flip = false, mood = "neutral", pose = "down", shirt = "#5B8DEF", pants = "#2F3A66",
   skin = SKIN.a, hair = "short", hairColor = "#2B2118", beard, hijab, glasses, className = "", delay = 0 }) {
   const arm = { stroke: shirt, strokeWidth: 13, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" };
   const armLine = { stroke: INK, strokeWidth: 17, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" };
@@ -94,7 +94,7 @@ function Person({ x = 0, y = 260, s = 1, flip = false, mood = "neutral", pose = 
 }
 
 /* ---------------------------------------------------------------- speech bubble with auto-sized box */
-function Say({ x, y, lines, tail = "down", tx = 0, w, d = 0, think, bn, size = 13 }) {
+export function Say({ x, y, lines, tail = "down", tx = 0, w, d = 0, think, bn, size = 13 }) {
   const lh = size + 4;
   const width = w || Math.max(...lines.map((l) => l.length)) * size * 0.56 + 26;
   const h = lines.length * lh + 16;
@@ -127,7 +127,7 @@ function Say({ x, y, lines, tail = "down", tx = 0, w, d = 0, think, bn, size = 1
   );
 }
 
-const Ground = ({ fill = "#EADFCB" }) => <rect x="-10" y="258" width="420" height="60" fill={fill} stroke={INK} strokeWidth="3" />;
+export const Ground = ({ fill = "#EADFCB" }) => <rect x="-10" y="258" width="420" height="60" fill={fill} stroke={INK} strokeWidth="3" />;
 const Rain = () => (
   <g>
     <g className="cs-cloud"><path d="M220 62 q0 -24 26 -24 q8 -18 30 -14 q24 -6 30 18 q22 2 20 22 q0 16 -18 16 h-72 q-18 0 -16 -18 Z" fill="#9AA3B8" stroke={INK} strokeWidth="3" /></g>

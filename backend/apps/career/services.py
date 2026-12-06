@@ -453,9 +453,12 @@ def tailor(profile: dict, job_title: str, company: str, job_text: str):
         content, changes, tips = _fallback_tailor(p, job_title, company, keywords)
         warnings = []
     matched, missing = keyword_match(content, keywords)
+    from .match import match_report
+    report = match_report(content, job_title, job_text, keywords)
     analysis = {
         "keywords": keywords, "matched": [pretty(k) for k in matched], "missing": [pretty(k) for k in missing],
         "score_before": before, "score_after": max(before, ats_score(content, keywords)),
+        "match_before": match_report(p, job_title, job_text, keywords)["match"], "report": report,
         "changes": changes, "tips": tips, "warnings": warnings,
     }
     return content, analysis, used_ai

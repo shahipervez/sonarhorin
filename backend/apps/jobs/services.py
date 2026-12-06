@@ -38,7 +38,7 @@ def apply_packet(user, job):
         "full_name": user.full_name, "email": user.email, "phone": user.phone, "university": user.university,
         "major": user.get_major_display(), "graduation_year": user.graduation_year,
         "cgpa": str(user.cgpa) if user.cgpa is not None else "", "linkedin": user.linkedin, "github": user.github,
-        "skills": user.skills, "apply_url": job.apply_url or job.company.careers_url,
+        "skills": user.skills, "apply_url": job.best_apply_url,
     }
 
 

@@ -67,8 +67,8 @@ const ROLE_CATEGORIES = [
   {
     id: "textile_rmg",
     icon: "🧵",
-    titleEn: "Textile & RMG",
-    titleBn: "টেক্সটাইল ও আরএমজি",
+    titleEn: "Garments Industry (RMG)",
+    titleBn: "গার্মেন্টস ইন্ডাস্ট্রি (আরএমজি)",
     matcher: (j) => {
       const text = `${j.title} ${j.company?.name || ""} ${j.company?.industry || ""} ${(j.major_list || []).join(" ")}`.toLowerCase();
       return /textile|garment|merchandis|qc|fabric|apparel|lab|rmg|spinning|dyeing/.test(text);
@@ -102,23 +102,17 @@ const ROLE_CATEGORIES = [
 
 function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
   const slug = company?.slug;
-  const initialLogo = company?.logo || (slug ? `/logos/${slug}.svg` : "");
+  const initialLogo = company?.logo || "";
   const [src, setSrc] = useState(() => initialLogo);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setSrc(company?.logo || (slug ? `/logos/${slug}.svg` : ""));
+    setSrc(company?.logo || "");
     setFailed(false);
   }, [slug, company?.logo]);
 
-  const handleErr = () => {
-    // If media/remote failed, fallback to local clean SVG
-    if (slug && src !== `/logos/${slug}.svg`) {
-      setSrc(`/logos/${slug}.svg`);
-    } else {
-      setFailed(true);
-    }
-  };
+  // the real logo (or the company's own site icon) failed to load → show initials, never a drawn copy
+  const handleErr = () => setFailed(true);
 
   if (!src || failed) {
     return (
@@ -138,22 +132,17 @@ function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
 function Tile({ c, L }) {
   const nav = useNavigate();
   const go = () => nav(`/jobs?company=${encodeURIComponent(c.slug)}`);
-  const initialLogo = c.logo || (c.slug ? `/logos/${c.slug}.svg` : "");
+  const initialLogo = c.logo || "";
   const [src, setSrc] = useState(() => initialLogo);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setSrc(c.logo || (c.slug ? `/logos/${c.slug}.svg` : ""));
+    setSrc(c.logo || "");
     setFailed(false);
   }, [c.slug, c.logo]);
 
-  const handleErr = () => {
-    if (c.slug && src !== `/logos/${c.slug}.svg`) {
-      setSrc(`/logos/${c.slug}.svg`);
-    } else {
-      setFailed(true);
-    }
-  };
+  // the real logo (or the company's own site icon) failed to load → show initials, never a drawn copy
+  const handleErr = () => setFailed(true);
 
   return (
     <div
@@ -223,22 +212,17 @@ function Tile({ c, L }) {
 }
 
 function CorpCard({ c, L }) {
-  const initialLogo = c.logo || (c.slug ? `/logos/${c.slug}.svg` : "");
+  const initialLogo = c.logo || "";
   const [src, setSrc] = useState(() => initialLogo);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setSrc(c.logo || (c.slug ? `/logos/${c.slug}.svg` : ""));
+    setSrc(c.logo || "");
     setFailed(false);
   }, [c.slug, c.logo]);
 
-  const handleErr = () => {
-    if (c.slug && src !== `/logos/${c.slug}.svg`) {
-      setSrc(`/logos/${c.slug}.svg`);
-    } else {
-      setFailed(true);
-    }
-  };
+  // the real logo (or the company's own site icon) failed to load → show initials, never a drawn copy
+  const handleErr = () => setFailed(true);
 
   return (
     <div className="fc-card" style={{ "--c": c.color || "#FFC23D" }}>
@@ -573,7 +557,7 @@ export default function FeaturedCompanies() {
       {/* Elevated Compact Header */}
       <header className="fc-head fc-head-slim">
         <h2 id="fc-h">
-          {L ? <>শীর্ষ <em>কর্পোরেট</em> জব</> : <>Top <em>corporate</em> jobs</>}
+          {L ? <>শীর্ষ <em>জব</em></> : <>Top <em>jobs</em></>}
         </h2>
         <span className="fc-live">
           <i />

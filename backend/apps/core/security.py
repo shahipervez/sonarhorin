@@ -4,8 +4,9 @@ from django.conf import settings
 
 class SecurityHeadersMiddleware:
     API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-    ADMIN_CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                 "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+    # Staff-only admin (Unfold theme): its Alpine.js needs 'unsafe-eval'. Still self-hosted only — no outside scripts.
+    ADMIN_CSP = ("default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
+                 "script-src 'self' 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
     def __init__(self, get_response):
         self.get_response = get_response

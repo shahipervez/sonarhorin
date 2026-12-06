@@ -8,10 +8,21 @@ primary_region = "sin"  # Singapore (closest to Bangladesh)
 [env]
   PORT = "8080"
   DJANGO_DEBUG = "false"
-  CORS_ALLOW_ALL_ORIGINS = "true"
-  SECURE_SSL_REDIRECT = "false"
-  COOKIE_SECURE = "false"
+  # Change to your real frontend domain(s); the site itself uses the Vercel /api proxy (same origin).
+  CORS_ALLOWED_ORIGINS = "https://frontend-green-three-15.vercel.app,http://localhost:5173"
+  SECURE_SSL_REDIRECT = "false"  # Fly terminates HTTPS (force_https below)
+  COOKIE_SECURE = "true"
   TRUST_X_FORWARDED_FOR = "true"
+  # Database on the persistent volume below — without it every machine stop/deploy wipes jobs and accounts.
+  SQLITE_PATH = "/data/db.sqlite3"
+  NEXTJOBZ_PAGES_PER_RUN = "1500"
+  # Address used in password-reset links. For real emails also: fly secrets set EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend EMAIL_HOST=... EMAIL_HOST_USER=... EMAIL_HOST_PASSWORD=...
+  SITE_URL = "https://frontend-green-three-15.vercel.app"
+
+# One-time: fly volumes create sonarhorin_data --region sin --size 1
+[mounts]
+  source = "sonarhorin_data"
+  destination = "/data"
 
 [http_service]
   internal_port = 8080

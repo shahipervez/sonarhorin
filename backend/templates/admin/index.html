@@ -1,0 +1,100 @@
+{% extends "admin/base.html" %}
+{% load i18n unfold %}
+
+{% block title %}{% trans "Dashboard" %} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block branding %}{% include "unfold/helpers/site_branding.html" %}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+  .sh-grid{display:grid;gap:20px}
+  .sh-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sh-two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  @media (max-width:1100px){.sh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sh-two{grid-template-columns:1fr}}
+  @media (max-width:640px){.sh-kpis{grid-template-columns:1fr}}
+  .sh-hero{border-radius:18px;padding:28px 30px;color:#fff;background:radial-gradient(600px 240px at 90% -20%,rgba(255,194,61,.55),transparent 60%),linear-gradient(120deg,#33228A,#4B2FD6 55%,#6B4EFF);box-shadow:0 20px 50px -28px rgba(75,47,214,.8)}
+  .sh-hero h1{font-size:26px;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+  .sh-hero p{margin:0;opacity:.85;font-size:14px}
+  .sh-kpi{display:flex;flex-direction:column;gap:6px}
+  .sh-kpi .v{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+  .sh-kpi .t{display:flex;align-items:center;gap:8px;font-size:13px;opacity:.75}
+  .sh-kpi .f{font-size:12.5px;opacity:.6}
+  .sh-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#EEE9FF;color:#4B2FD6}
+  .dark .sh-ico{background:rgba(107,78,255,.2);color:#B6A4FF}
+  .sh-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(127,127,127,.15);font-size:14px}
+  .sh-row:last-child{border-bottom:0}
+  .sh-row b{margin-left:auto;font-size:15px}
+  .sh-pill{min-width:28px;text-align:center;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;background:#FEF3C7;color:#92400E}
+  .sh-pill.zero{background:#DCFCE7;color:#166534}
+  .sh-short{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sh-short a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid rgba(127,127,127,.18);font-size:13.5px;font-weight:600;transition:.15s}
+  .sh-short a:hover{border-color:#6B4EFF;background:rgba(107,78,255,.06)}
+  .sh-bar{height:8px;border-radius:9px;background:rgba(127,127,127,.15);overflow:hidden;flex:1;max-width:160px}
+  .sh-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#6B4EFF,#FFC23D)}
+  .sh-jobs td{padding:9px 6px;border-bottom:1px solid rgba(127,127,127,.12);font-size:13.5px}
+  .sh-jobs tr:last-child td{border-bottom:0}
+  .sh-muted{opacity:.6;font-size:12.5px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sh-grid">
+  <div class="sh-hero">
+    <h1>Welcome back{% if request.user.full_name %}, {{ request.user.full_name }}{% endif %} 👋</h1>
+    <p>Everything on Sonarhorin — jobs, users, colours, the interview coach — can be changed from here.</p>
+  </div>
+
+  <div class="sh-grid sh-kpis">
+    {% for k in kpis %}
+      {% component "unfold/components/card.html" with href=k.href %}
+        <div class="sh-kpi">
+          <span class="t"><span class="sh-ico"><span class="material-symbols-outlined">{{ k.icon }}</span></span>{{ k.title }}</span>
+          <span class="v">{{ k.value }}</span>
+          <span class="f">{{ k.foot }}</span>
+        </div>
+      {% endcomponent %}
+    {% endfor %}
+  </div>
+
+  <div class="sh-grid sh-two">
+    {% component "unfold/components/card.html" with title="Sign-ups & applications · last 14 days" %}
+      {% component "unfold/components/chart/bar.html" with data=chart_activity height=280 %}{% endcomponent %}
+    {% endcomponent %}
+    <div class="sh-grid">
+      {% component "unfold/components/card.html" with title="Needs you today" %}
+        {% for t in todo %}
+          <a class="sh-row" href="{{ t.href }}"><span class="material-symbols-outlined">{{ t.icon }}</span>{{ t.label }}<b class="sh-pill {% if not t.n %}zero{% endif %}">{{ t.n }}</b></a>
+        {% endfor %}
+      {% endcomponent %}
+      {% component "unfold/components/card.html" with title="Shortcuts" %}
+        <div class="sh-short">
+          {% for s in shortcuts %}<a href="{{ s.href }}"><span class="material-symbols-outlined">{{ s.icon }}</span>{{ s.label }}</a>{% endfor %}
+        </div>
+      {% endcomponent %}
+    </div>
+  </div>
+
+  <div class="sh-grid sh-two">
+    {% component "unfold/components/card.html" with title="Latest jobs" %}
+      <table class="sh-jobs" style="width:100%">
+        {% for j in latest_jobs %}
+          <tr>
+            <td><a href="{% url 'admin:jobs_job_change' j.pk %}"><b>{{ j.title }}</b></a><div class="sh-muted">{{ j.company.name }} · {{ j.location|default:"—" }}</div></td>
+            <td class="sh-muted" style="text-align:right;white-space:nowrap">{{ j.posted_at|timesince }} ago</td>
+          </tr>
+        {% empty %}<tr><td class="sh-muted">No jobs yet — the importer fills them automatically.</td></tr>{% endfor %}
+      </table>
+    {% endcomponent %}
+    {% component "unfold/components/card.html" with title="Open jobs by source" %}
+      {% for s in sources %}
+        <div class="sh-row"><span style="min-width:120px">{{ s.name }}</span><span class="sh-bar"><i style="width:{{ s.pct }}%"></i></span><b>{{ s.n }}</b></div>
+      {% endfor %}
+    {% endcomponent %}
+  </div>
+
+  {% component "unfold/components/card.html" with title="All sections" %}
+    {% include "unfold/helpers/app_list_default.html" with show_changelinks=True %}
+  {% endcomponent %}
+</div>
+{% endblock %}

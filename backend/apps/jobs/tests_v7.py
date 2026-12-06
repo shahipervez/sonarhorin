@@ -63,3 +63,92 @@ class CategoryLabelTests(TestCase):
         Job.objects.create(company=c, title="Store Assistant")
         got = {j["title"]: j["category"]["id"] for j in APIClient().get(f"/api/jobs/?company={c.slug}").json()["jobs"]}
         self.assertEqual(got, {"Delivery Rider": "delivery", "Junior Python Developer": "it", "Store Assistant": "business"})
+
+
+class LogoServingTests(TestCase):
+    def test_logo_saved_in_db_and_served(self):
+        import io
+        from PIL import Image
+        from rest_framework.test import APIClient
+        from .logos import fetch_real_logo, logo_url
+        buf = io.BytesIO(); Image.new("RGB", (180, 180), "red").save(buf, "PNG")
+        c = Company.objects.create(name="Logo Co", website="https://logo.example.com")
+        fake = lambda url: (b"<html><link rel='apple-touch-icon' href='/a.png'></html>", "text/html") if url.endswith(".com") else (buf.getvalue(), "image/png")
+        self.assertTrue(fetch_real_logo(c, fetch=fake))
+        c.refresh_from_db()
+        self.assertEqual(c.logo_mime, "image/png")
+        self.assertTrue(logo_url(c).startswith("/api/jobs/logo/logo-co/"))
+        r = APIClient().get("/api/jobs/logo/logo-co/")
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/png"))
+        self.assertIn("sandbox", r["Content-Security-Policy"])
+        self.assertEqual(APIClient().get("/api/jobs/logo/nope/").status_code, 404)
+
+
+class V9Tests(TestCase):
+    def test_social_sites_never_used_for_logos(self):
+        from .logos import logo_url, own_site
+        c = Company.objects.create(name="Li Only", website="https://www.linkedin.com/company/li-only")
+        self.assertEqual(own_site(c.website), "")
+        self.assertEqual(logo_url(c), "")
+        c2 = Company.objects.create(name="Own Site", website="https://own.com.bd")
+        self.assertEqual(own_site(c2.website), "https://own.com.bd")
+        self.assertEqual(logo_url(c2), "")  # nothing downloaded yet → initials
+        c2.logo_blob = b"x"; c2.save()
+        self.assertEqual(logo_url(c2), "/api/jobs/logo/own-site/?v=1")
+
+    def test_missing_logo_404_starts_background_fetch(self):
+        from rest_framework.test import APIClient
+        Company.objects.create(name="Bg Co", website="https://bg.com.bd")
+        with mock.patch("apps.jobs.logos.fetch_in_background") as bg:
+            r = APIClient().get("/api/jobs/logo/bg-co/")
+        self.assertEqual(r.status_code, 404)
+        bg.assert_called_once()
+
+    def test_govt_category(self):
+        from rest_framework.test import APIClient
+        from .models import Job
+        gov = Company.objects.get(name="Bangladesh Bank")
+        Job.objects.create(company=gov, title="Assistant Director")
+        r = APIClient().get("/api/jobs/?cat=govt").json()
+        self.assertEqual([j["category"]["id"] for j in r["jobs"]], ["govt"])
+        self.assertTrue(Company.objects.filter(name="Nascenia").exists())
+
+
+class DirectoryTests(TestCase):
+    def test_directory_counts_match_filter(self):
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+        from .models import Job
+        cache.clear()
+        c = Company.objects.create(name="Dir Co", industry="Retail")
+        Job.objects.create(company=c, title="Junior Software Engineer", location="Dhaka")
+        Job.objects.create(company=c, title="Delivery Rider", location="Chittagong")
+        Job.objects.create(company=c, title="Data Entry Operator", location="Sylhet")
+        d = APIClient().get("/api/jobs/categories/").json()
+        by = {x["id"]: x["count"] for x in d["categories"]}
+        self.assertEqual((by["it"], by["delivery"], by["data_entry"]), (1, 1, 1))
+        self.assertGreaterEqual(d["stats"]["live_jobs"], 3)
+        divs = {x["name"]: x["count"] for x in d["divisions"]}
+        self.assertEqual((divs["Chattogram"], divs["Sylhet"]), (1, 1))
+        r = APIClient().get("/api/jobs/?cat=it").json()
+        self.assertEqual([j["title"] for j in r["jobs"]], ["Junior Software Engineer"])
+        r = APIClient().get("/api/jobs/?division=Chattogram").json()
+        self.assertEqual([j["title"] for j in r["jobs"]], ["Delivery Rider"])
+
+
+class GarmentsAgroTests(TestCase):
+    def test_industry_beats_general_titles(self):
+        from .categories import categorize, LABELS
+        from .models import Job
+        g = Company.objects.create(name="Ha-Meem Knit Composite", industry="Garments")
+        a = Company.objects.create(name="Kazi Farms Poultry", industry="Agro")
+        i = Company.objects.create(name="Some Software Ltd", industry="IT")
+        j = lambda c, t: Job(company=c, title=t)
+        self.assertEqual(categorize(j(g, "Production Officer")), "textile")
+        self.assertEqual(categorize(j(g, "Executive")), "textile")
+        self.assertEqual(categorize(j(g, "Accounts Officer")), "accounting")  # a real function stays itself
+        self.assertEqual(categorize(j(a, "Sales Officer")), "agriculture")
+        self.assertEqual(categorize(j(i, "Sewing Machine Operator")), "textile")
+        self.assertEqual(categorize(j(i, "Hatchery Technician")), "agriculture")
+        self.assertEqual(categorize(j(i, "Veterinary Doctor (DVM)")), "agriculture")
+        self.assertEqual(LABELS["textile"][0], "Garments Industry")

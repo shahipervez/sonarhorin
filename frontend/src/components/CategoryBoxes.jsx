@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useLang } from "../i18n";
 import "../styles/category-boxes.css";
 
@@ -122,6 +123,10 @@ export const CATEGORY_BOXES = {
       query: "it developer software",
     },
     {
+      id: "govt", icon: "🏛️", c: "#15803D", bgSoft: "#F0FDF4", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Govt Jobs", "সরকারি চাকরি"], sub: ["BCS, bank, ministry, railway", "বিসিএস, ব্যাংক, মন্ত্রণালয়, রেলওয়ে"], chip: ["", ""], major: "", kw: "",
+    },
+    {
       id: "business",
       icon: "📈",
       c: "#D97706",
@@ -136,12 +141,16 @@ export const CATEGORY_BOXES = {
       query: "business marketing sales finance",
     },
     {
+      id: "bank", icon: "🏦", c: "#0369A1", bgSoft: "#F0F9FF", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Banking & Finance", "ব্যাংকিং ও ফিন্যান্স"], sub: ["Officer, MTO, microfinance", "অফিসার, এমটিও, মাইক্রোফিন্যান্স"], chip: ["", ""], major: "", kw: "",
+    },
+    {
       id: "agriculture",
       icon: "🌾",
       c: "#059669",
       bgSoft: "#ECFDF5",
       borderSoft: "rgba(5, 150, 105, 0.2)",
-      name: ["Agriculture & Biotech", "কৃষি ও এগ্রি-টেক"],
+      name: ["Agriculture", "কৃষি"],
       sub: ["Agri-Tech & Farming", "এগ্রি-টেক ও টেকসই কৃষি"],
       chip: ["৳22k–52k", "৳২২k–৫২k"],
       badge: ["Agri-Tech", "এগ্রি-টেক"],
@@ -155,7 +164,7 @@ export const CATEGORY_BOXES = {
       c: "#7C3AED",
       bgSoft: "#F5F3FF",
       borderSoft: "rgba(124, 58, 237, 0.2)",
-      name: ["Textile & Apparel", "টেক্সটাইল ও গার্মেন্টস"],
+      name: ["Garments Industry", "গার্মেন্টস ইন্ডাস্ট্রি"],
       sub: ["Merchandising & QA", "মার্চেন্ডাইজিং ও কোয়ালিটি"],
       chip: ["৳25k–62k", "৳২৫k–৬২k"],
       badge: ["Export Sector", "রপ্তানি খাত"],
@@ -215,6 +224,14 @@ export const CATEGORY_BOXES = {
       id: "technician", icon: "🔧", c: "#475569", bgSoft: "#F8FAFC", borderSoft: "rgba(71, 85, 105, 0.2)",
       name: ["Mechanic / Technician", "মেকানিক / টেকনিশিয়ান"], sub: ["Auto, electric, AC", "অটো, ইলেকট্রিক, এসি"], chip: ["৳15k–35k", "৳১৫k–৩৫k"],
       major: "", kw: "mechanic technician",
+    },
+    {
+      id: "telecom", icon: "📡", c: "#7C3AED", bgSoft: "#F5F3FF", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Telecom", "টেলিকম"], sub: ["Network, NOC, sales", "নেটওয়ার্ক, এনওসি, সেলস"], chip: ["", ""], major: "", kw: "",
+    },
+    {
+      id: "pharma", icon: "💊", c: "#DB2777", bgSoft: "#FDF2F8", borderSoft: "rgba(0,0,0,0.12)",
+      name: ["Pharma & Health", "ফার্মা ও হেলথ"], sub: ["MPO, QC, hospital", "এমপিও, কিউসি, হাসপাতাল"], chip: ["", ""], major: "", kw: "",
     },
   ],
   internship: [
@@ -299,8 +316,17 @@ export default function CategoryBoxes({
   const L = lang === "bn" ? 1 : 0;
   const items = CATEGORY_BOXES[kind] || CATEGORY_BOXES.job;
 
-  const currentCat = items.find((c) => c.id === active);
-  const subList = active ? SUB_CATEGORIES[active] : null;
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", esc);
+    return () => removeEventListener("keydown", esc);
+  }, [open]);
+  const MAIN = 5;
+  const sel = items.find((c) => c.id === active);
+  const shown = items.slice(0, MAIN).concat(sel && items.indexOf(sel) >= MAIN ? [sel] : []);
+  const rest = items.slice(MAIN);
 
   return (
     <section className="cat-boxes-section" aria-label="Job Categories">
@@ -352,52 +378,39 @@ export default function CategoryBoxes({
         </div>
       </div>
 
-      {/* COMPACT CATEGORY BOXES GRID */}
-      <div className="cat-boxes-grid">
-        {items.map((cat, idx) => {
-          const isSelected = active === cat.id;
-          return (
-            <div
-              key={cat.id}
-              className={`cat-box-card ${isSelected ? "selected" : ""}`}
-              style={{
-                "--cat-color": cat.c,
-                "--cat-bg-soft": cat.bgSoft,
-                "--cat-border-soft": cat.borderSoft,
-                "--anim-delay": `${idx * 35}ms`,
-              }}
-              onClick={() => onSelect(cat)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelect(cat);
-                }
-              }}
-            >
-              {/* Ultra Compact Card Inner Layout */}
-              <div className="cat-box-compact-inner">
-                <div className="cat-box-icon-wrap">
-                  <span className="cat-box-icon">{cat.icon}</span>
-                </div>
-                <div className="cat-box-info">
-                  <div className="cat-box-title-row">
-                    <h3 className={`cat-box-title ${L ? "bn" : ""}`}>
-                      {cat.name[L]}
-                    </h3>
-                    <span className="cat-box-badge">{cat.chip[L]}</span>
-                  </div>
-                  <div className="cat-box-meta-row">
-                    <span className="cat-box-desc">{cat.sub[L]}</span>
-                    {isSelected && <span className="cat-box-sel-dot">✓</span>}
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      {/* A few main categories as simple pills; everything else lives in the "More" popup (names only). */}
+      <div className="cat-pills">
+        {shown.map((cat) => (
+          <button key={cat.id} type="button" className={`cat-pill ${active === cat.id ? "on" : ""}`} style={{ "--cat-color": cat.c }}
+            onClick={() => onSelect(active === cat.id ? null : cat)} aria-pressed={active === cat.id}>
+            <span aria-hidden="true">{cat.icon}</span>{cat.name[L]}
+          </button>
+        ))}
+        {rest.length > 0 && (
+          <button type="button" className="cat-pill more" onClick={() => setOpen(true)} aria-haspopup="dialog">
+            ＋ {L ? `আরও ${rest.length}টি` : `More (${rest.length})`}
+          </button>
+        )}
       </div>
+
+      {open && (
+        <div className="cat-pop-bg" role="presentation" onClick={() => setOpen(false)}>
+          <div className="cat-pop" role="dialog" aria-modal="true" aria-label={L ? "সব ক্যাটাগরি" : "All categories"} onClick={(e) => e.stopPropagation()}>
+            <div className="cat-pop-head">
+              <b>{L ? "সব ক্যাটাগরি" : "All categories"}</b>
+              <button type="button" onClick={() => setOpen(false)} aria-label={L ? "বন্ধ" : "Close"}>✕</button>
+            </div>
+            <div className="cat-pop-list">
+              {items.map((cat) => (
+                <button key={cat.id} type="button" className={active === cat.id ? "on" : ""} style={{ "--cat-color": cat.c }}
+                  onClick={() => { onSelect(cat); setOpen(false); }}>
+                  <span aria-hidden="true">{cat.icon}</span>{cat.name[L]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

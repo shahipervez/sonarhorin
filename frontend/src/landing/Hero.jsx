@@ -62,8 +62,8 @@ export const HERO_JOB_CATEGORIES = [
   },
   {
     id: "textile",
-    titleEn: "Textile Job",
-    titleBn: "Textile Job (টেক্সটাইল)",
+    titleEn: "Garments Industry Job",
+    titleBn: "গার্মেন্টস ইন্ডাস্ট্রি জব",
     subEn: "Merchandising & RMG",
     subBn: "মার্চেন্ডাইজিং ও আরএমজি",
     icon: "🧵",
@@ -269,8 +269,8 @@ export default function Hero({ ready = true }) {
                   <b>{L ? "সঠিক ক্যাটাগরি ও ফিল্টার বেছে নাও" : "Choose the right category & filters"}</b>
                   <p>
                     {L
-                      ? "তোমার ফিল্ড অনুযায়ী (IT, Business, Agriculture, Textile, Engineering) ফিল্টার করো। শুধু ফ্রেশারদের পদগুলো দেখো।"
-                      : "Filter according to your field (IT, Business, Agriculture, Textile, Engineering). View only 0-experience fresher roles."}
+                      ? "তোমার ফিল্ড অনুযায়ী (IT, Business, Agriculture, Garments, Engineering) ফিল্টার করো। শুধু ফ্রেশারদের পদগুলো দেখো।"
+                      : "Filter according to your field (IT, Business, Agriculture, Garments, Engineering). View only 0-experience fresher roles."}
                   </p>
                 </div>
               </div>

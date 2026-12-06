@@ -8,6 +8,7 @@ import Motion from "./components/Motion";
 import Nav from "./components/Nav";
 import RequireAuth from "./components/RequireAuth";
 import SonarGuideBot from "./components/SonarGuideBot";
+import { AnnouncementBar } from "./site";
 
 // Core routes eagerly loaded for instant initial render
 import Home from "./pages/Home";
@@ -20,6 +21,7 @@ const CVJudge = lazy(() => import("./pages/CVJudge"));
 const QuickTest = lazy(() => import("./pages/QuickTest"));
 const Interview = lazy(() => import("./pages/Interview"));
 const Jobs = lazy(() => import("./pages/Jobs"));
+const JobDetail = lazy(() => import("./pages/JobDetail"));
 const Applications = lazy(() => import("./pages/Jobs").then((m) => ({ default: m.Applications })));
 const Internships = lazy(() => import("./pages/Internships"));
 const Programs = lazy(() => import("./pages/Programs"));
@@ -34,6 +36,10 @@ const Studio = lazy(() => import("./pages/Studio"));
 const Coach = lazy(() => import("./pages/Coach"));
 const Efficiency = lazy(() => import("./pages/Efficiency"));
 const EfficiencyRun = lazy(() => import("./pages/EfficiencyRun"));
+const EmployerPanel = lazy(() => import("./pages/EmployerPanel"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
+const ForgotPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ResetPassword })));
 
 function PageFallback() {
   return (
@@ -79,18 +85,22 @@ export default function App() {
       <TrackSync />
       {!exam && <Motion />}
       {!exam && <Signature />}
+      {!exam && <AnnouncementBar />}
       {!exam && <Nav />}
       <main>
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
             <Route path="/register" element={<Register />} />
             <Route path="/me" element={P(<Dashboard />)} />
             <Route path="/cv" element={P(<CVJudge />)} />
             <Route path="/quick-test" element={P(<QuickTest />)} />
             <Route path="/interview" element={P(<Interview />)} />
             <Route path="/jobs" element={<Jobs />} />
+            <Route path="/jobs/:id" element={<JobDetail />} />
             <Route path="/internships" element={<Internships />} />
             <Route path="/applications" element={P(<Applications />)} />
             <Route path="/programs" element={<Programs />} />
@@ -105,6 +115,8 @@ export default function App() {
             <Route path="/coach" element={P(<Coach />)} />
             <Route path="/efficiency" element={<Efficiency />} />
             <Route path="/efficiency/:id" element={P(<EfficiencyRun />)} />
+            <Route path="/employer" element={<RequireAuth role="employer"><EmployerPanel /></RequireAuth>} />
+            <Route path="/admin-panel" element={<RequireAuth role="admin"><AdminPanel /></RequireAuth>} />
             <Route path="*" element={<div className="page"><div className="wrap narrow"><h1 className="h2">Page not found</h1></div></div>} />
           </Routes>
         </Suspense>
