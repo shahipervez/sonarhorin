@@ -5,6 +5,7 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import apply_routes as R
 from . import services
 from .models import AutoApplySettings, Company, Job, JobApplication
 from .serializers import ApplicationSerializer, AutoApplySerializer, JobSerializer
@@ -19,18 +20,16 @@ def _my_apps(user):
 from .categories import CATEGORIES  # noqa: E402
 
 
-def direct_apply_q():
-    """Jobs whose application is delivered from Sonarhorin (same rule as Job.effective_channel, in SQL)."""
-    inbox = ~Q(apply_email="") | ~Q(company__apply_email="")
-    return (Q(apply_channel="partner", company__is_partner=True)
-            | (Q(apply_channel="ats", company__ats__in=("greenhouse", "lever")) & ~Q(company__ats_api_key="") & ~Q(external_id=""))
-            | (Q(apply_channel__in=("partner", "email")) & inbox))
+from .apply_routes import aggregator_only_q, direct_apply_q, show_aggregator_only  # noqa: E402,F401
 
 
 def open_jobs(exp=""):
     """Open jobs (deadline not passed). exp=fresher → only postings that say 0–1 year experience is enough."""
     qs = (Job.objects.filter(is_active=True).filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate()))
           .select_related("company"))
+    if not show_aggregator_only():
+        # a job you could only apply to on LinkedIn / NextJobz / another job board isn't listed (see apply_routes.py)
+        qs = qs.exclude(aggregator_only_q())
     if exp == "fresher":
         qs = qs.filter(experience_stated=True, experience_max_years__lte=services.FRESHER_MAX_YEARS)
     # Bangladesh first: on-site jobs in Bangladesh, then remote jobs open to Bangladesh, then other remote jobs
@@ -124,7 +123,7 @@ class JobDetailView(APIView):
             "channel": ch,
             "direct": ch in ("partner", "ats", "email"),
             "to": job.inbox if ch == "email" else "",
-            "company_page": job.best_apply_url,
+            "company_page": "" if R.is_aggregator(job.best_apply_url) and not show_aggregator_only() else job.best_apply_url,
         }
         c = job.company
         data["company_info"] = {"about": c.about, "website": c.website, "industry": c.industry, "city": c.city,

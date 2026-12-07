@@ -21,7 +21,7 @@ One-click apply (application lands inside the company's own ATS, no third party)
 Both need a key the *company* creates and gives us (Company.ats_api_key). Without it a job falls back to the
 assisted "portal" channel. Workable's apply API needs a partner token, so Workable jobs are always "portal".
 
-No fake browsers, no logins, no LinkedIn (see scraper.py, off by default).
+No fake browsers, no logins. LinkedIn is handled separately in linkedin.py.
 """
 import base64
 import html as htmllib
@@ -48,6 +48,7 @@ DIRECT_APPLY = ("greenhouse", "lever")
 FRESHER_MAX_YEARS = 1
 FRESHER_WORDS = re.compile(r"\bfreshers?\b|no (prior )?experience|entry[- ]level|fresh graduates?|0\s*(?:-|to)\s*1\s*years?", re.I)
 BD_RX = re.compile(r"bangladesh|dhaka|chatt?ogram|chittagong|sylhet|khulna|rajshahi|gazipur|narayanganj|\bbd\b", re.I)
+OPEN_GEO_RX = re.compile(r"anywhere|worldwide|global|apac|asia[- ]pacific|\basia\b|south asia", re.I)
 REMOTE_RX = re.compile(r"\bremote\b|anywhere|work from home", re.I)
 EXP_RX = re.compile(r"(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)", re.I)
 
@@ -510,7 +511,9 @@ def import_company(company, now=None):
     with transaction.atomic():
         for p in postings:
             text = p["description"]
-            in_bd = bool(BD_RX.search(p["location"])) or (p["remote"] and BD_RX.search(p["title"] + " " + p["location"]))
+            # Bangladesh, or remote and open to people here ("Remote – Worldwide / Anywhere / APAC")
+            in_bd = bool(BD_RX.search(p["location"])) or (p["remote"] and (BD_RX.search(p["title"] + " " + p["location"])
+                                                                         or OPEN_GEO_RX.search(p["location"] or "")))
             if not p["title"]:
                 stats["skipped"] += 1
                 continue

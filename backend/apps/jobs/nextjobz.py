@@ -3,7 +3,9 @@
 * The list of open jobs comes from its public sitemap (sitemap-job-details.xml, listed in its robots.txt).
 * robots.txt is checked before every run and its Crawl-delay honoured (at least 1.5 s between requests).
 * Only facts are kept: title, employer, location, deadline, experience, skill tags, and the link to the original
-  page — no copy of the description text. Every job says "via NextJobz" and "Apply" opens the NextJobz page.
+  page — no copy of the description text. Every job says "via NextJobz".
+* Apply never sends people to NextJobz: the employer's "send your CV to …" address from the posting, else the
+  company's own recruiting inbox (apply_routes.py). Jobs with neither aren't listed until one is found.
 * Jobs that leave the sitemap are closed. Turn the whole source off with ENABLE_NEXTJOBZ=0.
 """
 import html
@@ -18,6 +20,7 @@ from datetime import datetime
 from django.utils import timezone
 from django.utils.text import slugify
 
+from . import apply_routes as R
 from . import ats as A
 from .models import Company, Job
 
@@ -194,20 +197,22 @@ def import_nextjobz(max_pages=1500, fetch=A.http, sleep=time.sleep, now=None):
             stats["skipped"] += 1
             continue
         posted = info["posted"] or (A._date(mod) if mod else now)
+        existing = Job.objects.filter(external_id=ext).first()
+        company = existing.company if existing else _company(info["company"])
+        # apply from Sonarhorin, never on NextJobz: the posting's e-mail, else the company's own recruiting inbox
+        how = ({"apply_channel": "email", "apply_email": info["apply_email"], "apply_url": url[:200]} if info.get("apply_email")
+               else R.route(company, "", "", url))
         fields = {"title": info["title"], "location": info["location"], "remote": bool(re.search(r"remote", info["location"], re.I)),
                   "job_type": info["job_type"], "majors": info["majors"], "experience_max_years": min(info["years"], 30),
-                  "experience_stated": info["stated"], "description": "", "requirements": info["skills"],
-                  "apply_channel": "email" if info.get("apply_email") else "portal", "apply_email": info.get("apply_email", ""),
-                  "apply_url": url[:200], "source": "import", "source_url": url[:200], "posted_at": posted,
+                  "experience_stated": info["stated"], "description": "", "requirements": info["skills"], **how, "source": "import", "source_url": url[:200], "posted_at": posted,
                   "deadline": info["deadline"], "is_active": True, "apply_checked_at": now}
-        existing = Job.objects.filter(external_id=ext).first()
         if existing:
             for k, v in fields.items():
                 setattr(existing, k, v)
             existing.save()
             stats["updated"] += 1
         else:
-            Job.objects.create(company=_company(info["company"]), external_id=ext, **fields)
+            Job.objects.create(company=company, external_id=ext, **fields)
             stats["created"] += 1
     # reopen jobs still listed, close the ones that left the sitemap or passed their deadline
     Job.objects.filter(external_id__in=seen, is_active=False, deadline__gte=timezone.localdate()).update(is_active=True)
@@ -234,7 +239,7 @@ def recheck_apply(max_pages=300, fetch=None, sleep=time.sleep):
     rp.parse((robots if st == 200 and isinstance(robots, str) else "").splitlines())
     agent = A.UA.split("/")[0]
     delay = max(1.5, float(rp.crawl_delay(agent) or 0))
-    qs = Job.objects.filter(external_id__startswith=PREFIX, is_active=True, apply_checked_at__isnull=True).order_by("-posted_at")
+    qs = Job.objects.filter(external_id__startswith=PREFIX, is_active=True, apply_checked_at__isnull=True).select_related("company").order_by("-posted_at")
     for job in qs[:max_pages]:
         if stats["checked"]:
             sleep(delay)
@@ -251,6 +256,9 @@ def recheck_apply(max_pages=300, fetch=None, sleep=time.sleep):
         if email:
             fields.update(apply_email=email, apply_channel="email")
             stats["email"] += 1
+            stats["updated"] += 1
+        elif job.company.apply_email:  # the company's own recruiting inbox (apply_routes.fill_company_inboxes)
+            fields.update(apply_channel="email")
             stats["updated"] += 1
         Job.objects.filter(pk=job.pk).update(**fields)
     return stats

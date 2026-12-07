@@ -29,6 +29,10 @@ class Company(models.Model):
     logo = models.ImageField(upload_to="logos/", blank=True, help_text="Square or wide PNG/SVG-like logo on a transparent background.")
     featured = models.BooleanField(default=False, help_text="Pin to the front of the Featured Companies strip.")
     apply_email = models.EmailField(blank=True, help_text="Default HR inbox for email-apply jobs.")
+    apply_email_source = models.URLField(max_length=500, blank=True, help_text="Page of the company's own website where the "
+                                         "recruiting inbox was found automatically (blank = entered by hand).")
+    inbox_checked_at = models.DateTimeField(null=True, blank=True, editable=False,
+                                            help_text="When we last looked for a recruiting inbox on the company's website.")
     ats = models.CharField(max_length=20, choices=ATS, default="custom")
     # ---- automatic import from the company's public job board (apps/jobs/ats.py) ----
     ats_slug = models.CharField(max_length=120, blank=True, help_text="Board token / site name: boards.greenhouse.io/<slug>, "
