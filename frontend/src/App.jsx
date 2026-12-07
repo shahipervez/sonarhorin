@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
+import "./components/applyExtension"; // records applications the extension saw submitted, on any page
 import Footer from "./components/Footer";
 import Signature from "./components/Signature";
 import { setTrack } from "./track";
@@ -39,6 +40,7 @@ const EfficiencyRun = lazy(() => import("./pages/EfficiencyRun"));
 const EmployerPanel = lazy(() => import("./pages/EmployerPanel"));
 const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 const ForgotPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ForgotPassword })));
+const ApplyExtension = lazy(() => import("./pages/ApplyExtension"));
 const ResetPassword = lazy(() => import("./pages/PasswordReset").then((m) => ({ default: m.ResetPassword })));
 
 function PageFallback() {
@@ -101,6 +103,7 @@ export default function App() {
             <Route path="/interview" element={P(<Interview />)} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/jobs/:id" element={<JobDetail />} />
+            <Route path="/apply-extension" element={<ApplyExtension />} />
             <Route path="/internships" element={<Internships />} />
             <Route path="/applications" element={P(<Applications />)} />
             <Route path="/programs" element={<Programs />} />

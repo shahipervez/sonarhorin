@@ -16,7 +16,6 @@ _LAST_RUN = None
 _LAST_STATS = None
 _IS_RUNNING = False
 _LOCK = threading.Lock()
-_LAST_LINKEDIN = None
 _LOCK_FILE = None
 PROGRESS = {}  # live progress of the import that is running now, shown in the admin dashboard
 
@@ -51,17 +50,16 @@ def _worker_loop():
             from apps.jobs.ats import import_all
             log.info("Job import cycle starting (company job boards)...")
             if _first_fill_needed():
-                # empty / new database: the big public sources first, so the site has thousands of jobs within the hour
-                boards = _nextjobz() + _remote_boards()
+                # empty / new database: the companies' own career portals first (direct apply, a few minutes),
+                # then the job-board sitemap (slow: one page per job, and only e-mail-apply jobs are kept)
+                boards = import_all() + _feeds() + _teletalk()
                 _company_upkeep()
-                boards += import_all() + _feeds()
+                boards += _remote_boards() + _nextjobz()
             else:
                 _company_upkeep()
-                boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
-            boards.append(_close_stale())
+                boards = import_all() + _feeds() + _teletalk() + _nextjobz() + _remote_boards()
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
-            _maybe_linkedin(stats)
             _LAST_RUN = timezone.now()
             _LAST_STATS = stats
             log.info("Job import cycle finished: %d created, %d updated, %d closed.", stats["created"], stats["updated"], stats["closed"])
@@ -96,27 +94,28 @@ def _feeds():
         return []
 
 
+def _teletalk():
+    """Government circulars from Alljobs by Teletalk — every run (about 45 small requests)."""
+    try:
+        from apps.jobs.teletalk import import_teletalk
+        return [import_teletalk()]
+    except Exception as e:
+        log.error("Teletalk import failed: %s", e)
+        return []
+
+
 def _first_fill_needed():
     """A new / nearly empty database (fewer than FIRST_FILL_BELOW open jobs): read the big sources in full first."""
     from apps.jobs.models import Job
     return Job.objects.filter(is_active=True).count() < int(os.environ.get("FIRST_FILL_BELOW", "300"))
 
 
-def _close_stale(days=30):
-    """LinkedIn search cards have no deadline: close those we haven't seen for a month so the site never shows dead jobs."""
-    from datetime import timedelta
-
-    from apps.jobs.models import Job
-    n = Job.objects.filter(is_active=True, source_url__icontains="linkedin.com", deadline__isnull=True,
-                           posted_at__lt=timezone.now() - timedelta(days=days)).update(is_active=False)
-    return {"feed": "Stale LinkedIn jobs", "created": 0, "updated": 0, "closed": n, "error": ""}
-
 
 def _nextjobz():
     """NextJobz public job sitemap (robots.txt respected) — every new job page; capped per cycle once the site is full."""
     try:
         from apps.jobs.nextjobz import import_nextjobz
-        cap = 100000 if _first_fill_needed() else int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
+        cap = int(os.environ.get("NEXTJOBZ_PAGES_PER_RUN", "1500"))
         out = [import_nextjobz(max_pages=cap)]
         if not _first_fill_needed():  # older jobs: look once for the employer's "send your CV to …" address
             from apps.jobs.nextjobz import recheck_apply
@@ -144,25 +143,6 @@ def _remote_boards():
     except Exception as e:
         log.error("remote boards import failed: %s", e)
         return []
-
-
-def _maybe_linkedin(stats, force=False, **kw):
-    """Automatically collect latest live Bangladesh jobs and fresh vacancies."""
-    global _LAST_LINKEDIN
-    if os.environ.get("ENABLE_LINKEDIN_GUEST_SCRAPER", "1") == "0":
-        stats["linkedin"] = "off"
-        return
-    # Refresh every hour by default
-    min_gap = int(os.environ.get("SCRAPER_COOLDOWN_SECONDS", "3600"))
-    if not force and _LAST_LINKEDIN and (timezone.now() - _LAST_LINKEDIN).total_seconds() < min_gap:
-        stats["linkedin"] = "already ran recently"
-        return
-    from apps.jobs.scraper import run_scraper
-    li = run_scraper(limit_per_query=kw.get("limit", 10), fetch_details=kw.get("fetch_details", False), queries=kw.get("queries"))
-    _LAST_LINKEDIN = timezone.now()
-    stats["created"] = stats.get("created", 0) + li.get("created", 0)
-    stats["updated"] = stats.get("updated", 0) + li.get("updated", 0)
-    stats["linkedin"] = "ran"
 
 
 def start_scheduler():
@@ -205,7 +185,6 @@ def trigger_immediate_scrape(queries=None, limit=8, fetch_details=False):
         boards = import_all() + _feeds()
         stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                  "closed": sum(b["closed"] for b in boards), "boards": boards}
-        _maybe_linkedin(stats, force=True, queries=queries, limit=limit, fetch_details=fetch_details)
         _LAST_RUN = timezone.now()
         _LAST_STATS = stats
         return stats

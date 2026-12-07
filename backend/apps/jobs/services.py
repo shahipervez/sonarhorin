@@ -6,9 +6,10 @@ Three channels, chosen per job:
             reply-to the candidate. Fully automatic.
   ats     — company gave us its Greenhouse/Lever key: the application goes straight into their own ATS
             from Sonarhorin (see ats.py). If their API refuses it, the candidate finishes on the portal.
-  portal  — job lives on the company's own career site (no API). We never bot-fill third-party
-            sites (captchas, logins, terms of use); we prepare a tailored packet and the
-            candidate finishes in ~1 minute, then marks it done.
+  portal  — job lives on the company's own career site (no API). The server never submits to third-party
+            sites (captchas, logins, terms of use). The candidate's own browser does it: the Sonarhorin
+            Chrome extension (extension/) opens the company form, fills it from autofill_packet() and attaches
+            the CV; the candidate checks it and presses Submit, and the application is marked done.
 Auto-apply only uses partner + email, respects a daily cap and never applies twice.
 """
 import logging
@@ -39,6 +40,50 @@ def apply_packet(user, job):
         "major": user.get_major_display(), "graduation_year": user.graduation_year,
         "cgpa": str(user.cgpa) if user.cgpa is not None else "", "linkedin": user.linkedin, "github": user.github,
         "skills": user.skills, "apply_url": job.best_apply_url,
+    }
+
+
+AUTOFILL_CV_MAX = 8 * 1024 * 1024
+
+
+def autofill_packet(app):
+    """What the browser extension types into the company's application form (the candidate's own data only)."""
+    import base64
+    import mimetypes
+
+    user, job = app.user, app.job
+    first, _, last = (user.full_name or "").strip().partition(" ")
+    site = ""
+    pf = getattr(user, "portfolio", None)
+    if pf is not None and getattr(pf, "published", False):
+        site = pf.url
+    cv = app.cv or latest_cv(user)
+    cv_out = None
+    if cv and cv.file:
+        try:
+            cv.file.open("rb")
+            data = cv.file.read(AUTOFILL_CV_MAX + 1)
+        except (OSError, ValueError):
+            data = b""
+        finally:
+            try:
+                cv.file.close()
+            except (OSError, ValueError):
+                pass
+        if data and len(data) <= AUTOFILL_CV_MAX:
+            name = cv.original_name or "CV.pdf"
+            cv_out = {"name": name, "type": mimetypes.guess_type(name)[0] or "application/pdf",
+                      "b64": base64.b64encode(data).decode()}
+    return {
+        "application_id": app.id, "job": job.title, "company": job.company.name, "apply_url": job.best_apply_url,
+        "fields": {
+            "full_name": user.full_name, "first_name": first, "last_name": last, "email": user.email,
+            "phone": user.phone, "linkedin": user.linkedin,
+            "github": user.github, "website": site, "university": user.university, "major": user.get_major_display(),
+            "graduation_year": str(user.graduation_year or ""), "cgpa": str(user.cgpa) if user.cgpa is not None else "",
+            "cover_letter": app.cover_letter, "headline": user.headline,
+        },
+        "cv": cv_out,
     }
 
 

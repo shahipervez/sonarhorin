@@ -24,8 +24,9 @@ const KEYS = {
   ngo: /^\s*ngo\b/i,
   telecom: /^\s*telecom\b/i,
   pharma: /^\s*pharma\b/i,
+  remote: /^\s*remote\b/i,
 };
-const SERVER_FIRST = new Set(["govt", "bank", "ngo", "telecom", "pharma"]);
+const SERVER_FIRST = new Set(["govt", "bank", "ngo", "telecom", "pharma", "remote"]);
 
 export function catOf(job) {
   // the API already labels each job (govt, bank, ngo, telecom, pharma…) — trust it first

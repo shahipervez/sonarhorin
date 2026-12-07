@@ -23,6 +23,7 @@ const SHAPES = {
   ngo: { arms: 5, wind: 1.6, tilt: 0.62, rot: -0.4 },                   // many open arms reaching out
   telecom: { arms: 1, wind: 2.8, ring: 0.6, tilt: 0.5, rot: 0.1 },      // a signal wave with a ring
   pharma: { arms: 3, wind: 2.9, ring: 0.88, tilt: 0.55, rot: -0.6 },    // capsule-shaped ring
+  remote: { arms: 6, wind: 2.4, ring: 0.9, tilt: 0.66, rot: 0.9 },      // a globe: many arms inside an orbit
 };
 const TAU = Math.PI * 2;
 

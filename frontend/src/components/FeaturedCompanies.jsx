@@ -1,3 +1,4 @@
+import { useLogo } from "./useLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -101,18 +102,8 @@ const ROLE_CATEGORIES = [
 ];
 
 function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
-  const slug = company?.slug;
-  const initialLogo = company?.logo || "";
-  const [src, setSrc] = useState(() => initialLogo);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setSrc(company?.logo || "");
-    setFailed(false);
-  }, [slug, company?.logo]);
-
-  // the real logo (or the company's own site icon) failed to load → show initials, never a drawn copy
-  const handleErr = () => setFailed(true);
+  const [src, handleErr, onLoad] = useLogo(company);
+  const failed = false;
 
   if (!src || failed) {
     return (
@@ -124,7 +115,7 @@ function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
 
   return (
     <div className={`${className} ${size === "sm" ? "fc-logo-sm" : ""}`}>
-      <img src={src} alt={company?.name || "Company"} loading="lazy" onError={handleErr} />
+      <img src={src} alt={company?.name || "Company"} loading="lazy" onError={handleErr} onLoad={onLoad} referrerPolicy="no-referrer" />
     </div>
   );
 }
@@ -132,17 +123,8 @@ function CompanyLogo({ company, className = "fc-logo-box", size = "normal" }) {
 function Tile({ c, L }) {
   const nav = useNavigate();
   const go = () => nav(`/jobs?company=${encodeURIComponent(c.slug)}`);
-  const initialLogo = c.logo || "";
-  const [src, setSrc] = useState(() => initialLogo);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setSrc(c.logo || "");
-    setFailed(false);
-  }, [c.slug, c.logo]);
-
-  // the real logo (or the company's own site icon) failed to load → show initials, never a drawn copy
-  const handleErr = () => setFailed(true);
+  const [src, handleErr, onLoad] = useLogo(c);
+  const failed = false;
 
   return (
     <div
@@ -173,7 +155,7 @@ function Tile({ c, L }) {
 
       <div className="fc-tile-logo-box">
         {src && !failed ? (
-          <img src={src} alt={c.name} loading="lazy" onError={handleErr} />
+          <img src={src} alt={c.name} loading="lazy" onError={handleErr} onLoad={onLoad} referrerPolicy="no-referrer" />
         ) : (
           <span className="fc-mono">
             <i>{initials(c.name)}</i>
@@ -196,6 +178,13 @@ function Tile({ c, L }) {
             </svg>
           </a>
         )}
+        {c.linkedin_jobs_url && (
+          <a href={c.linkedin_jobs_url} target="_blank" rel="noopener noreferrer" className="fc-action-btn fc-action-portal fc-action-linkedin"
+            onClick={(e) => e.stopPropagation()}>
+            <span>LinkedIn</span>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M7 17L17 7M17 7H7M17 7V17" /></svg>
+          </a>
+        )}
         <Link to={`/jobs?company=${encodeURIComponent(c.slug)}`} className="fc-action-btn fc-action-jobs" onClick={(e) => e.stopPropagation()}>
           {c.open_jobs > 0 ? (L ? `${c.open_jobs}টি পদ` : `${c.open_jobs} roles`) : (L ? "পদ দেখুন" : "View jobs")}
         </Link>
@@ -212,24 +201,15 @@ function Tile({ c, L }) {
 }
 
 function CorpCard({ c, L }) {
-  const initialLogo = c.logo || "";
-  const [src, setSrc] = useState(() => initialLogo);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setSrc(c.logo || "");
-    setFailed(false);
-  }, [c.slug, c.logo]);
-
-  // the real logo (or the company's own site icon) failed to load → show initials, never a drawn copy
-  const handleErr = () => setFailed(true);
+  const [src, handleErr, onLoad] = useLogo(c);
+  const failed = false;
 
   return (
     <div className="fc-card" style={{ "--c": c.color || "#FFC23D" }}>
       <div className="fc-card-header">
         <div className="fc-card-logo-wrap">
           {src && !failed ? (
-            <img src={src} alt={c.name} loading="lazy" onError={handleErr} />
+            <img src={src} alt={c.name} loading="lazy" onError={handleErr} onLoad={onLoad} referrerPolicy="no-referrer" />
           ) : (
             <span className="fc-card-mono">{initials(c.name)}</span>
           )}
@@ -281,6 +261,13 @@ function CorpCard({ c, L }) {
           </a>
         ) : null}
 
+        {c.linkedin_jobs_url && (
+          <a href={c.linkedin_jobs_url} target="_blank" rel="noopener noreferrer" className="fc-btn-career-portal fc-btn-linkedin"
+            title={L ? `${c.name}-এর LinkedIn জব পোস্ট — LinkedIn-এ গিয়ে আবেদন করো` : `${c.name} jobs on LinkedIn — apply there`}>
+            <span>{L ? "LinkedIn জব" : "LinkedIn jobs"}</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M7 17L17 7M17 7H7M17 7V17" /></svg>
+          </a>
+        )}
         <Link to={`/jobs?company=${encodeURIComponent(c.slug)}`} className="fc-btn-view-jobs">
           {L ? "সার্কুলার দেখুন →" : "View Jobs →"}
         </Link>

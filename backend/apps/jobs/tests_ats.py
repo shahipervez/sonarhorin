@@ -4,7 +4,7 @@ import itertools
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -138,3 +138,12 @@ class RealLogoTests(TestCase):
         # only our own real-logo endpoint (404 until the real logo is downloaded) — never a drawn /logos/*.svg
         self.assertNotIn("/logos/", d["logo"])
         self.assertTrue(d["logo"] == "" or "/api/jobs/logo/" in d["logo"])
+
+
+class LeverDateTests(SimpleTestCase):
+    """Lever sends createdAt as milliseconds since the epoch; parsing it must work on Django 5."""
+
+    def test_millisecond_timestamp_is_parsed_as_utc(self):
+        from datetime import datetime, timezone as dt_timezone
+        from .ats import _date
+        self.assertEqual(_date(1700000000000), datetime(2023, 11, 14, 22, 13, 20, tzinfo=dt_timezone.utc))

@@ -32,7 +32,7 @@ import re
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -43,7 +43,7 @@ from .scraper import clean_html_text, extract_skills, infer_job_type, infer_majo
 
 log = logging.getLogger("sonarhorin.ats")
 UA = "SonarhorinJobsBot/1.0 (+https://sonarhorin.com; jobs@sonarhorin.com)"
-SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "workday", "careerpage")
+SUPPORTED = ("greenhouse", "lever", "workable", "smartrecruiters", "ashby", "recruitee", "workday", "careerpage", "gpcareer", "gsheet")
 DIRECT_APPLY = ("greenhouse", "lever")
 FRESHER_MAX_YEARS = 1
 FRESHER_WORDS = re.compile(r"\bfreshers?\b|no (prior )?experience|entry[- ]level|fresh graduates?|0\s*(?:-|to)\s*1\s*years?", re.I)
@@ -55,6 +55,8 @@ EXP_RX = re.compile(r"(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|
 # --------------------------------------------------------------------------- http
 def http(url, method="GET", data=None, headers=None, timeout=20):
     """Small urllib wrapper; returns (status, parsed JSON or text). Patched in tests."""
+    # links copied from pages can hold non-ASCII characters ("–", Bangla) — percent-encode them, keep the URL's own syntax
+    url = urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%~")
     req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, "Accept": "application/json", **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -100,7 +102,7 @@ def _date(s):
         return timezone.now()
     try:
         if isinstance(s, (int, float)):  # Lever: ms since epoch
-            return datetime.fromtimestamp(s / 1000, tz=timezone.utc)
+            return datetime.fromtimestamp(s / 1000, tz=dt_timezone.utc)
         d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
         return d if d.tzinfo else timezone.make_aware(d)
     except (ValueError, OSError):
@@ -288,6 +290,13 @@ def fetch_careerpage(url, max_pages=30, company_name=""):
         host = urllib.parse.urlsplit(url).netloc
         careers_host = bool(CAREER_HOST_RX.search(host + "."))
         links = []
+        # the listing's own link text is often the only place the job title appears ("Executive - Analytical Development")
+        labels = {}
+        for href, label in CAREER_LINK_RX.findall(page):
+            txt = htmllib.unescape(re.sub(r"<[^>]+>", " ", label))
+            txt = re.sub(r"\s+", " ", txt).strip()
+            if 3 < len(txt) <= 120:
+                labels.setdefault(urllib.parse.urljoin(url, htmllib.unescape(href)).split("#")[0], txt)
         for h in LINK_RX.findall(page):
             u = urllib.parse.urljoin(url, htmllib.unescape(h)).split("#")[0]
             if urllib.parse.urlsplit(u).netloc != host or u in links or u.rstrip("/") == url.rstrip("/") or SKIP_LINK_RX.search(u):
@@ -306,6 +315,17 @@ def fetch_careerpage(url, max_pages=30, company_name=""):
                 else:
                     hp = html_posting(u, sub, company_name)
                     if hp:
+                        label = labels.get(u, "")
+                        generic = (re.fullmatch(r"(careers?|jobs?|job (details?|openings?)|vacanc(y|ies)|open positions?|current openings?)",
+                                                hp["title"], re.I)
+                                   or (company_name and (hp["title"].lower().strip(" .") in company_name.lower()
+                                                         or company_name.lower() in hp["title"].lower())))
+                        if generic and label and not re.fullmatch(r"(apply( now)?|read more|details?|view( job| details)?|learn more)", label, re.I):
+                            hp["title"] = label
+                        if not hp["deadline"]:  # "Application Deadline: December 9, 2026" outside the main text box
+                            from .jobpage import DEADLINE_RX as _DL, parse_date as _pd
+                            m = _DL.search(re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", sub))))
+                            hp["deadline"] = _pd(m.group(1)) if m else None
                         plain.append(hp)
     out = []
     for hp in plain:
@@ -336,7 +356,31 @@ def fetch_careerpage(url, max_pages=30, company_name=""):
     return out
 
 
+_WORKDAY_LOCK = __import__("threading").Lock()  # one Workday site at a time, even when companies import in parallel
+WORKDAY_GAP = float(os.environ.get("WORKDAY_GAP_SECONDS", "1.5"))  # pause between our requests to Workday
+
+
+def _workday_http(url, sleep=None, **kw):
+    """Workday answers 429 when asked too fast: wait and ask again (20 s, then 40 s), never faster than WORKDAY_GAP.
+    Some tenants (e.g. Samsung) answer 429 to every automated request — after the second wait we give up until next run."""
+    import time
+    sleep = sleep or time.sleep
+    for wait in (20, 40, None):
+        sleep(WORKDAY_GAP)
+        st, d = http(url, **kw)
+        if st != 429 or wait is None:
+            return st, d
+        log.info("Workday rate limit on %s — waiting %ss", url.split("/wday/")[0], wait)
+        sleep(wait)
+    return st, d
+
+
 def fetch_workday(slug, max_jobs=60):
+    with _WORKDAY_LOCK:
+        return _fetch_workday(slug, max_jobs)
+
+
+def _fetch_workday(slug, max_jobs=60):
     try:
         tenant, wd, site = slug.split("/")
     except ValueError:
@@ -348,7 +392,7 @@ def fetch_workday(slug, max_jobs=60):
     out, offset = [], 0
     while offset < max_jobs:
         body = json.dumps({"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": "Bangladesh"}).encode()
-        st, d = http(f"{api}/jobs", method="POST", data=body, headers={"Content-Type": "application/json"})
+        st, d = _workday_http(f"{api}/jobs", method="POST", data=body, headers={"Content-Type": "application/json"})
         if st != 200 or not isinstance(d, dict):
             if offset == 0:
                 raise RuntimeError(f"Workday site '{slug}' answered {st}")
@@ -359,7 +403,7 @@ def fetch_workday(slug, max_jobs=60):
             loc = j.get("locationsText") or ""
             desc, url, posted = "", f"{host}/{site}{path}", None
             if BD_RX.search(loc) or "location" in loc.lower():  # "2 Locations" → check the detail
-                st2, det = http(f"{api}{path}")
+                st2, det = _workday_http(f"{api}{path}")
                 info = (det or {}).get("jobPostingInfo") if isinstance(det, dict) else None
                 if info:
                     desc, url = _text(info.get("jobDescription")), info.get("externalUrl") or url
@@ -388,7 +432,7 @@ ATS_PATTERNS = [
 BOARD_PAGES = re.compile(r"https?://([\w-]+)\.(factorialhr\.com|teamtailor\.com|recruiterbox\.com|hire\.trakstar\.com|zohorecruit\.com"
                          r"|breezy\.hr|bamboohr\.com|freshteam\.com|jobs\.personio\.(?:de|com)|keka\.com|careers-page\.com)", re.I)
 BOARD_PATH = {"teamtailor.com": "/jobs", "bamboohr.com": "/careers", "zohorecruit.com": "/jobs/Careers", "keka.com": "/careers"}
-NOT_SLUGS = {"embed", "api", "v1", "jobs", "js", "en", "www", "careers", "static", "assets", "widget"}
+NOT_SLUGS = {"embed", "api", "v1", "jobs", "js", "en", "www", "careers", "career", "job", "static", "assets", "widget"}
 CAREER_LINK_RX = re.compile(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', re.I | re.S)
 CAREER_WORD_RX = re.compile(r"career|jobs?\b|vacanc|recruit|join[- ]us|work[- ]with[- ]us|চাকরি|ক্যারিয়ার", re.I)
 COMMON_PATHS = ("/careers", "/career", "/jobs", "/en/careers", "/about/careers", "/about-us/careers", "/career-opportunities")
@@ -449,8 +493,9 @@ def discover(company):
                 company.careers_url = url[:200]
             company.save(update_fields=["ats", "ats_slug", "careers_url"])
             return hit
-        if found_page is None and (_ld_postings(page) or JOBLINK_RX.search(page)) and CAREER_WORD_RX.search(url):
-            found_page = url
+        own = not company.website or _domain(url) == _domain(company.website) or HOSTED_BOARD_RX.search(url)
+        if found_page is None and own and (_ld_postings(page) or JOBLINK_RX.search(page)) and CAREER_WORD_RX.search(url):
+            found_page = url  # never another company's site (Craftsmen once got Teamtailor's own careers page)
         # follow links that look like a careers page, same site or a known ATS
         for href, label in CAREER_LINK_RX.findall(page)[:400]:
             u = urllib.parse.urljoin(url, htmllib.unescape(href))
@@ -464,9 +509,61 @@ def discover(company):
     return None
 
 
+
+def fetch_gpcareer(base):
+    """Grameenphone's own career portal (career.grameenphone.com) — the public job-list API its site reads."""
+    base = (base or "https://career.grameenphone.com").rstrip("/")
+    out, page = [], 1
+    while page <= 10:
+        st, d = http(f"{base}:8447/api/v1/job-list?seniority_level=&page={page}")
+        if st != 200 or not isinstance(d, dict):
+            raise RuntimeError(f"Grameenphone career API answered {st}")
+        for j in d.get("data") or []:
+            title = (j.get("job_title") or "").strip()
+            dl = None
+            if j.get("end_date"):
+                try:
+                    dl = timezone.localtime(_date(j["end_date"])).date()
+                except Exception:  # noqa: BLE001
+                    dl = None
+            band = j.get("band") or ""
+            out.append({"external_id": f"gp:{j.get('jr_number') or j['id'][:40]}", "title": title,
+                        "location": f"{j.get('location_id') or 'Dhaka'}, Bangladesh", "remote": False,
+                        "description": f"{title} — {j.get('organization') or ''}. Band: {band}.".strip(),
+                        "apply_url": f"{base}/job/details/{j['id']}?model={j.get('model') or 'external'}",
+                        "posted_at": _date(j.get("start_date") or j.get("created")), "deadline": dl,
+                        "commitment": "Internship" if band.lower() == "internship" else (j.get("job_type") or "")})
+        if page >= int(d.get("last_page") or 1):
+            break
+        page += 1
+    return out
+
+
+def fetch_gsheet(sheet_url):
+    """Jobs a company publishes as a public Google Sheet (e.g. Anwar Group's careers table, read via opensheet.elk.sh).
+    Columns used: Post/Title, Location, Department, Type, Url."""
+    st, d = http(sheet_url)
+    if st != 200 or not isinstance(d, list):
+        raise RuntimeError(f"Job sheet answered {st}")
+    out = []
+    for r in d:
+        g = {k.strip().lower(): (v or "").strip() for k, v in r.items() if isinstance(v, str)}
+        title = g.get("post") or g.get("title") or g.get("job title") or ""
+        if not title:
+            continue
+        loc = g.get("location") or "Dhaka"
+        url = g.get("url") or g.get("link") or g.get("apply") or ""
+        key = re.sub(r"[^a-z0-9]+", "-", f"{title}-{loc}".lower())[:60]
+        out.append({"external_id": f"gs:{key}", "title": title, "location": f"{loc}, Bangladesh", "remote": False,
+                    "description": f"{title} — {g.get('department', '')}. {g.get('type', '')}".strip(),
+                    "apply_url": url, "posted_at": timezone.now(), "commitment": g.get("type", "")})
+    return out
+
+
 FETCHERS = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "workable": fetch_workable,
-            "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "recruitee": fetch_recruitee, "workday": fetch_workday}
-PREFIX = {"workday": "wd:", "greenhouse": "gh:", "lever": "lv:", "workable": "wk:", "smartrecruiters": "sr:", "ashby": "ab:", "recruitee": "rc:", "careerpage": "cp:"}
+            "smartrecruiters": fetch_smartrecruiters, "ashby": fetch_ashby, "recruitee": fetch_recruitee, "workday": fetch_workday,
+            "gpcareer": fetch_gpcareer, "gsheet": fetch_gsheet}
+PREFIX = {"workday": "wd:", "greenhouse": "gh:", "lever": "lv:", "workable": "wk:", "smartrecruiters": "sr:", "ashby": "ab:", "recruitee": "rc:", "careerpage": "cp:", "gpcareer": "gp:", "gsheet": "gs:"}
 
 
 # --------------------------------------------------------------------------- import
@@ -479,6 +576,39 @@ def _job_type(title, text, commitment):
     return infer_job_type(title, text)
 
 
+FOREIGN_RX = re.compile(r"\b(india|pakistan|nepal|sri lanka|myanmar|tajikistan|afghanistan|usa|united states|united kingdom|uk\b|"
+                        r"singapore|malaysia|dubai|uae|qatar|saudi|china|germany|dach|france|netherlands|denmark|finland|sweden|norway|"
+                        r"canada|toronto|chicago|new york|london|bogota|colombia|peru|iquitos|mexico|brazil|australia|japan|korea|"
+                        r"philippines|vietnam|indonesia|thailand|kenya|nigeria|north america|latam|emea|apac)\b", re.I)
+JUNK_TITLE_RX = re.compile(r"^(why\b|how\b|what\b|faq|cookie|privacy|terms|culture|our |life at|about|benefits?|perks|"
+                           r"explore|contract types?|join (us|our)|careers?\b|jobs?\b|open (positions|roles)|current openings|"
+                           r"honest growth|ai accelerator|talent (community|network)|internship program$)|\?$", re.I)
+
+
+def _domain(u):
+    host = urllib.parse.urlsplit(u or "").netloc.lower().split(":")[0]
+    host = host[4:] if host.startswith("www.") else host
+    parts = host.split(".")
+    return ".".join(parts[-3:]) if len(parts) > 2 and parts[-2] in ("com", "org", "net", "gov", "edu", "co", "ac") else ".".join(parts[-2:])
+
+
+def _own_bd_careers(company):
+    """The careers page is on the company's own site, and that site is the company's own (not a global org's country page)."""
+    if (company.industry or "").upper().startswith("MNC") or not company.website or not company.careers_url:
+        return False
+    if urllib.parse.urlsplit(company.website).path.strip("/"):  # unicef.org/bangladesh, plan-international.org/bangladesh
+        return False
+    if HOSTED_BOARD_RX.search(company.careers_url):  # the company's own page on a hiring tool (DSi on app.hrythmic.com)
+        return True
+    return _domain(company.website) == _domain(company.careers_url)
+
+
+# a hiring tool's page for one company: https://<company>.<tool>/…  (never the tool's own site: career./www./app.)
+HOSTED_BOARD_RX = re.compile(r"https?://(?:app\.hrythmic\.com/recruit/openings/company/[\w-]+"
+                             r"|(?!(?:www|career|careers|app|help|support|blog)\.)[\w-]+\.(?:factorialhr\.com|factorial\.com|hire\.trakstar\.com"
+                             r"|teamtailor\.com|zohorecruit\.com|breezy\.hr|bamboohr\.com|keka\.com|recruitee\.com))", re.I)
+
+
 def import_company(company, now=None):
     """Upsert one company's open jobs. Returns stats dict. Closes jobs that disappeared from the board."""
     now = now or timezone.now()
@@ -488,6 +618,10 @@ def import_company(company, now=None):
             discover(company)  # may switch the company to its real ATS (Workday, Greenhouse, Lever…)
         except Exception as exc:
             log.info("discovery failed for %s: %s", company, exc)
+    if company.ats == "careerpage" and any(a in (company.careers_url or "") for a in Job.AGGREGATORS):
+        stats["error"] = "careers_url is a job site (NextJobz / Bdjobs / LinkedIn…), not the company's own page"
+        Job.objects.filter(company=company, source="import", external_id__startswith="cp:", is_active=True).update(is_active=False)
+        return stats
     if company.ats == "careerpage":
         fetch, arg = (lambda u: fetch_careerpage(u, company_name=company.name)), company.careers_url
     else:
@@ -511,7 +645,11 @@ def import_company(company, now=None):
         for p in postings:
             text = p["description"]
             in_bd = bool(BD_RX.search(p["location"])) or (p["remote"] and BD_RX.search(p["title"] + " " + p["location"]))
-            if not p["title"]:
+            if not in_bd and company.ats == "careerpage" and not p["remote"] and _own_bd_careers(company):
+                # a Bangladeshi employer's own careers page that names only a plant / office ("Salna Plant") → a job here
+                in_bd = not FOREIGN_RX.search(p["location"] + " " + p["title"])
+            p["title"] = re.sub(r"\s+", " ", htmllib.unescape(p["title"] or "")).strip()
+            if not p["title"] or (company.ats == "careerpage" and JUNK_TITLE_RX.search(p["title"])):
                 stats["skipped"] += 1
                 continue
             if company.bd_only and not in_bd:
@@ -558,7 +696,31 @@ def import_all():
     qs = Company.objects.filter(auto_import=True, ats__in=SUPPORTED).filter(
         Q(ats="careerpage") & (Q(careers_url__gt="") | Q(website__gt="")) | (~Q(ats="careerpage") & ~Q(ats_slug="")))
     qs = qs.exclude(ats="careerpage", last_imported_at__gt=slow, import_error="")
-    out = [import_company(c) for c in qs]
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from django.db import close_old_connections, connection
+
+    from . import scheduler
+    companies = list(qs)
+    out = []
+
+    def one(c):  # each worker thread has its own DB connection; one broken site never stops the others
+        close_old_connections()
+        try:
+            return import_company(c)
+        except Exception as exc:  # noqa: BLE001
+            return {"company": c.name, "created": 0, "updated": 0, "closed": 0, "skipped": 0, "error": str(exc)[:200]}
+        finally:
+            connection.close()
+
+    # several companies at once (IMPORT_WORKERS, default 8) — each site still gets one request at a time
+    with ThreadPoolExecutor(max_workers=max(1, int(os.environ.get("IMPORT_WORKERS", "8")))) as pool:
+        futs = {pool.submit(one, c): c for c in companies}
+        for i, fut in enumerate(as_completed(futs)):
+            out.append(fut.result())
+            scheduler.PROGRESS.update(source="Company career portals", done=i + 1, total=len(companies),
+                                      company=futs[fut].name, saved=sum(o.get("created", 0) for o in out))
+    scheduler.PROGRESS.clear()
     if os.environ.get("RELIEFWEB_APPNAME"):
         out.append(import_reliefweb())
     return out

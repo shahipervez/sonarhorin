@@ -138,6 +138,39 @@ class OldNextJobzJobsTests(TestCase):
         self.assertEqual(old.best_apply_url, "https://www.genexinfosys.com/career")
         self.assertEqual(other.best_apply_url, "https://nextjobz.com.bd/job/2")
         # direct-apply jobs are listed first
-        Job.objects.filter(pk=other.pk).update(apply_channel="email", apply_email="hr@chaity.com")
+        self.assertFalse(other.is_active)  # no way to apply from Sonarhorin → hidden
+        Job.objects.filter(pk=other.pk).update(apply_channel="email", apply_email="hr@chaity.com", is_active=True)
         ids = [j["id"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
         self.assertEqual(ids[0], other.id)
+
+
+class LogoQueueTests(TestCase):
+    def test_failed_logo_is_not_retried_every_run(self):
+        from unittest import mock
+        from django.core.cache import cache
+        from .wikidata import fetch_missing_logos
+        cache.clear()
+        Company.objects.all().update(website="")
+        a = Company.objects.create(name="AAA Fail Co", slug="aaa", website="https://aaa.com.bd")
+        b = Company.objects.create(name="BBB Good Co", slug="bbb", website="https://bbb.com.bd")
+        tried = []
+        with mock.patch("apps.jobs.logos.fetch_real_logo", side_effect=lambda c: tried.append(c.name) or False):
+            fetch_missing_logos(limit=1)
+            fetch_missing_logos(limit=1)
+        self.assertEqual(tried, ["AAA Fail Co", "BBB Good Co"])
+
+
+class RealLogoTests(TestCase):
+    def test_listed_employers_have_websites_and_logos(self):
+        from rest_framework.test import APIClient
+        from .logos import logo_fallbacks, logo_url
+        ollyo = Company.objects.get(name="Ollyo")
+        self.assertTrue(bytes(ollyo.logo_blob).startswith(b"<svg"))  # official SVG from ollyo.com's header
+        bjit = Company.objects.get(name="BJIT")
+        self.assertEqual(logo_url(bjit), "https://bjitgroup.com/static/svg/common/bjit-logo2.svg")
+        arogga = Company.objects.get(name="Arogga")
+        self.assertEqual(logo_fallbacks(arogga)[0], "https://www.arogga.com/apple-touch-icon.png")
+        names = {c["name"]: c for c in APIClient().get("/api/jobs/companies/featured/").json()}
+        self.assertIn("Ollyo", names)
+        self.assertTrue(names["Ollyo"]["logo"].startswith("/api/jobs/logo/ollyo/"))
+        self.assertNotIn("Datavant", names)

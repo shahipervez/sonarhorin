@@ -15,7 +15,7 @@ class CompanyAdmin(ModelAdmin):
     readonly_fields = ["last_imported_at", "import_error", "logo_source"]
     actions = ["import_now", "fetch_logo"]
     fieldsets = [
-        (None, {"fields": ["name", "slug", "website", "careers_url", "industry", "city", "color", "featured", "is_partner", "apply_email", "employer_users"]}),
+        (None, {"fields": ["name", "slug", "website", "careers_url", "linkedin_jobs_url", "industry", "city", "color", "featured", "is_partner", "apply_email", "employer_users"]}),
         ("Logo (real only)", {"fields": ["logo", "logo_source"], "description":
             "Upload the company's official logo file (from its website or press kit) — never a redrawn copy. "
             "Leave empty and Sonarhorin downloads it from the company's website."}),

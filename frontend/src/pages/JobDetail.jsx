@@ -120,14 +120,14 @@ export default function JobDetail() {
                   </>
                 )}
                 <p className="jd-note">
-                  {j.source_site
-                    ? (L ? `পুরো বিবরণ ${j.source_site}-এ আছে — আমরা অন্য সাইটের লেখা কপি করি না।` : `The full description is on ${j.source_site} — we don't copy other sites' text.`)
-                    : (L ? "কোম্পানি এই পোস্টে বিস্তারিত দেয়নি।" : "The company didn't publish more details for this post.")}{" "}
-                  {j.source_url && <a href={j.source_url} target="_blank" rel="noopener noreferrer">{L ? "মূল পোস্ট দেখো ↗" : "Read the original post ↗"}</a>}
+                  {j.apply?.direct
+                    ? (L ? "আবেদন করলে তোমার সিভি সরাসরি কোম্পানির কাছে যাবে — প্রশ্ন থাকলে কভার লেটারে লিখে দাও।"
+                      : "Apply and your CV goes straight to the company — add any questions to your cover letter.")
+                    : (L ? "কোম্পানি এই পোস্টে বিস্তারিত দেয়নি।" : "The company didn't publish more details for this post.")}
                 </p>
               </section>
             )}
-            {j.source_url && j.sections.length > 0 && (
+            {j.source_url && j.sections.length > 0 && !/nextjobz|bdjobs|himalayas|jobicy|linkedin/i.test(j.source_url) && (
               <p className="jd-src">{L ? "সূত্র: " : "Source: "}<a href={j.source_url} target="_blank" rel="noopener noreferrer">{(() => { try { return new URL(j.source_url).host; } catch { return j.source_url; } })()} ↗</a></p>
             )}
           </article>

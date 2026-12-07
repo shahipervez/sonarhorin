@@ -21,6 +21,7 @@ export const STORY_SETS = {
     { id: "ngo", chip: ["Program & field", "প্রোগ্রাম ও ফিল্ড"], icon: "🤝", c: "#FB923C", name: ["NGO", "এনজিও"], query: "ngo development programme" },
     { id: "telecom", chip: ["Network & sales", "নেটওয়ার্ক ও সেলস"], icon: "📡", c: "#A78BFA", name: ["Telecom", "টেলিকম"], query: "telecom network" },
     { id: "pharma", chip: ["MPO, QC & health", "এমপিও, কিউসি, হেলথ"], icon: "💊", c: "#F472B6", name: ["Pharma & Health", "ফার্মা ও হেলথ"], query: "pharma medical health" },
+    { id: "remote", chip: ["Work from home", "ঘরে বসে কাজ"], icon: "🌍", c: "#22D3EE", name: ["Remote", "রিমোট"], query: "remote" },
   ],
   internship: [
     { id: "paid", icon: "💵", c: "#10B981", name: ["Paid", "পেইড"], chip: ["৳10k–25k / mo", "৳১০k–২৫k / মাস"], query: "paid" },

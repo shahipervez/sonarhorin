@@ -4,6 +4,8 @@ Order matters: the first category whose keywords match a job's title wins (speci
 
 # id, English, Bangla, icon, majors, keywords
 CATEGORY_LIST = [
+    # every remote job (any field) — its own galaxy on the home page; kept first so it wins over title keywords
+    ("remote", "Remote", "রিমোট", "🌍", (), ()),
     ("govt", "Govt Jobs", "সরকারি চাকরি", "🏛️", (),
      ("government", "govt", "ministry", "directorate", "bcs", "public service commission", "bpsc", "upazila", "zilla",
       "bangladesh bank", "sonali bank", "janata bank", "agrani bank", "rupali bank", "krishi bank", "teletalk", "railway",
@@ -86,8 +88,10 @@ STRONG_TITLE = {
 
 
 def categorize(job):
-    """Best category for one job: government employers first, then title keywords (employer industry wins over
+    """Best category for one job: remote jobs first, then government employers, then title keywords (employer industry wins over
     general titles for Garments / Agriculture), majors, company industry."""
+    if getattr(job, "remote", False):  # work-from-anywhere jobs all live in the Remote galaxy
+        return "remote"
     who = f" {(job.company.name or '').lower()} {(job.company.industry or '').lower()} "
     if any(w in who for w in LABEL_WORDS["govt"]):
         return "govt"

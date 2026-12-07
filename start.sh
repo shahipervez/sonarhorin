@@ -5,8 +5,8 @@ cd "$(dirname "$0")" || exit 1
 ROOT="$(pwd)"
 say() { printf "\n\033[1;33m▶ %s\033[0m\n" "$1"; }
 
-PY=""; for c in python3.12 python3.13 python3.11 python3; do command -v $c >/dev/null 2>&1 && $c -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>/dev/null && { PY=$c; break; }; done  # macOS ships an old python3 (3.9) — skip it
-[ -z "$PY" ] && { echo "Python 3.11+ is required — install from https://www.python.org/downloads/ and try again."; read -r -p "Press Enter to close"; exit 1; }
+PY=""; for c in python3.13 python3.12 python3; do command -v $c >/dev/null 2>&1 && $c -c "import sys; sys.exit(sys.version_info < (3, 12))" 2>/dev/null && { PY=$c; break; }; done  # macOS ships an old python3 (3.9) — skip it
+[ -z "$PY" ] && { echo "Python 3.12+ is required — install from https://www.python.org/downloads/ and try again."; read -r -p "Press Enter to close"; exit 1; }
 command -v npm >/dev/null 2>&1 || { echo "Node.js 18+ is required — install from https://nodejs.org and try again."; read -r -p "Press Enter to close"; exit 1; }
 
 say "1/3. Setting up the Django Backend…"
@@ -16,7 +16,10 @@ cd "$ROOT/backend" || exit 1
 source .venv/bin/activate
 python -m pip install -q --upgrade pip >/dev/null
 python -m pip install -q -r requirements.txt || { echo "pip install failed"; read -r -p "Press Enter to close"; exit 1; }
-[ -f .env ] || cp .env.example .env
+# local dev settings (SQLite, debug on). .env.example is for production servers and won't start on a laptop.
+if [ ! -f .env ] || cmp -s .env .env.example; then
+  printf 'DJANGO_DEBUG=True\nEMAIL_BACKEND=django.core.mail.backends.console.EmailBackend\n' > .env
+fi
 python manage.py migrate --noinput
 python manage.py seed --demo-user
 # first run: create YOUR admin account (asks for email + password once)
@@ -37,7 +40,7 @@ say "🎉 Sonarhorin is LIVE!"
 say "🌐 Website: http://127.0.0.1:5173/"
 say "🔑 Demo job seeker: demo@prothom.dev / Prothom@2026"
 say "⚡ Admin: the email + password you just created → /admin-panel"
-say "💼 Jobs fill in by themselves (NextJobz first, ~40 min for all)"
+say "💼 Jobs fill in by themselves — company career portals first (progress shows on the Jobs page)"
 say "⏹️ To stop: Press Ctrl + C"
 say "=========================================================="
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort

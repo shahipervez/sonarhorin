@@ -1237,3 +1237,9 @@
 @media (max-width:760px){.jg-copy{top:54%;bottom:auto;transform:none;left:20px;right:20px;width:auto}.jg-ch{top:30px}.jg-ch p{font-size:14.5px}}
 @media (max-width:420px){.nav-right{gap:6px}.nav-right .signin{padding:9px;font-size:0;gap:0}.nav-right .signin svg{width:16px;height:16px}}
 #root{overflow-x:clip}
+
+/* LinkedIn jobs link — the candidate applies on LinkedIn */
+.fc-btn-career-portal.fc-btn-linkedin,
+.fc-action-btn.fc-action-linkedin { background: #0A66C2; color: #fff; border-color: #0A66C2; }
+.fc-btn-career-portal.fc-btn-linkedin:hover,
+.fc-action-btn.fc-action-linkedin:hover { background: #004182; color: #fff; }

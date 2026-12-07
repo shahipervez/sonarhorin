@@ -38,7 +38,7 @@
 ## 🛠️ ম্যানুয়াল পদ্ধতি (টার্মিনাল দিয়ে চালাতে চাইলে)
 
 ### প্রয়োজনীয় সফটওয়্যার:
-- **Python 3.11+** ([https://www.python.org/downloads/](https://www.python.org/downloads/))
+- **Python 3.12+** ([https://www.python.org/downloads/](https://www.python.org/downloads/))
 - **Node.js 18+** ([https://nodejs.org](https://nodejs.org))
 
 ---
@@ -135,11 +135,12 @@ Jobs that disappear from the board are closed automatically.
 **Logos:** only real logos, downloaded from the company's own website (apple-touch-icon / site icon / favicon) or a
 URL an admin provides. If none is found, the UI shows the company name — nothing is drawn.
 
-**LinkedIn:** LinkedIn's User Agreement forbids automated scraping, and its official Job Posting API is for approved
-partners only. The old guest scraper (`scraper.py`) therefore stays **off**. If the site owner deliberately sets
-`ENABLE_LINKEDIN_GUEST_SCRAPER=1` it runs at most **once a day** — at their own risk (IP blocks, account bans, legal letters).
-The legal way to get the same jobs: most companies that post on LinkedIn also publish them on their own ATS/careers page —
-add that company here instead.
+**LinkedIn:** not imported — LinkedIn's User Agreement §8.2 forbids scrapers, so the old guest scraper was removed.
+Most companies that post on LinkedIn publish the same jobs on their own career portal, which Sonarhorin reads.
+
+**Apply on company portals from Sonarhorin:** install the **Sonarhorin Apply** extension — open `/apply-extension` on the
+site, download the ZIP, unzip, `chrome://extensions` → Developer mode → *Load unpacked* → the `sonarhorin-apply` folder.
+Then Apply → the company form opens → *Fill the form* (details + CV) → press their Submit → marked applied.
 
 **Live dashboard:** `/me` polls `GET /api/jobs/live/` every 15 s — new jobs, internships, application status, network,
 pitch and import status show up without reloading.
@@ -171,7 +172,7 @@ site icon via Google's favicon service. Nothing is drawn.
   site icon is shown. Nothing is drawn. Run it by hand with
   `python manage.py shell -c "from apps.jobs.wikidata import *; print(fill_missing_websites(200)); print(fetch_missing_logos(300))"`.
 - **Jobs per company, by category:** `/jobs?company=<slug>` groups the company's openings by category.
-- **LinkedIn / Bdjobs / nextjobz:** the jobs page links to the same search on those sites (their listings stay on their sites).
+- **Other job sites:** not linked from the jobs page any more (v11) — only official government job sites are.
 
 
 ## Authentic data only (v8)

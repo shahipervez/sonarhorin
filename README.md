@@ -61,7 +61,7 @@ Eyes follow the cursor. Reduced-motion users get the card immediately.
 
 ## Run it locally
 
-Requirements: Python 3.11+, Node 18+.
+Requirements: Python 3.12+, Node 18+.
 
 ### 1. Backend (Django) — terminal 1
 ```bash

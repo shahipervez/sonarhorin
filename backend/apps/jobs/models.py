@@ -15,7 +15,8 @@ JOB_TYPES = [("full_time", "Full-time"), ("trainee", "Trainee / MTO"), ("interns
 class Company(models.Model):
     ATS = [("none", "None"), ("custom", "Own career site"), ("bdjobs", "Bdjobs"), ("greenhouse", "Greenhouse"), ("lever", "Lever"),
            ("workable", "Workable"), ("smartrecruiters", "SmartRecruiters"), ("ashby", "Ashby"), ("recruitee", "Recruitee"),
-           ("careerpage", "Own careers page (JobPosting data)"), ("workday", "Workday"), ("other", "Other")]
+           ("careerpage", "Own careers page (JobPosting data)"), ("workday", "Workday"),
+           ("gpcareer", "Grameenphone career API"), ("gsheet", "Public Google Sheet (opensheet JSON)"), ("other", "Other")]
     name = models.CharField(max_length=140, unique=True)
     slug = models.SlugField(max_length=160, unique=True, blank=True)
     website = models.URLField(blank=True)
@@ -30,6 +31,9 @@ class Company(models.Model):
     featured = models.BooleanField(default=False, help_text="Pin to the front of the Featured Companies strip.")
     apply_email = models.EmailField(blank=True, help_text="Default HR inbox for email-apply jobs.")
     ats = models.CharField(max_length=20, choices=ATS, default="custom")
+    linkedin_jobs_url = models.URLField(max_length=300, blank=True, help_text="The company's jobs on LinkedIn, e.g. "
+                                        "https://www.linkedin.com/company/<name>/jobs/. Only a link — candidates apply on LinkedIn. "
+                                        "Empty: a LinkedIn job search for the company name in Bangladesh is shown.")
     # ---- automatic import from the company's public job board (apps/jobs/ats.py) ----
     ats_slug = models.CharField(max_length=120, blank=True, help_text="Board token / site name: boards.greenhouse.io/<slug>, "
                                 "jobs.lever.co/<slug>, apply.workable.com/<slug>, jobs.smartrecruiters.com/<slug>, jobs.ashbyhq.com/<slug>, "
@@ -60,6 +64,14 @@ class Company(models.Model):
 
     def __str__(self):
         return self.name
+
+
+def linkedin_jobs_link(company):
+    """Where candidates see this company's LinkedIn posts and apply there (a link only — LinkedIn is never scraped)."""
+    if company.linkedin_jobs_url:
+        return company.linkedin_jobs_url
+    from urllib.parse import urlencode
+    return "https://www.linkedin.com/jobs/search/?" + urlencode({"keywords": company.name, "location": "Bangladesh"})
 
 
 class Job(models.Model):
