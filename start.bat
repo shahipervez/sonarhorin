@@ -15,7 +15,8 @@ if not exist .venv python -m venv .venv
 call .venv\Scripts\activate.bat
 python -m pip install -q --upgrade pip >nul
 python -m pip install -q -r requirements.txt || (echo pip install failed & pause & exit /b 1)
-if not exist .env copy .env.example .env >nul
+if exist .env findstr /b /c:"POSTGRES_DB=sonarhorin" .env >nul && findstr /b /x /c:"DJANGO_SECRET_KEY=" .env >nul && move /y .env .env.bak >nul
+if not exist .env copy .env.local.example .env >nul
 python manage.py migrate --noinput
 python manage.py seed --demo-user
 REM first run: create YOUR admin account (asks for email + password once)

@@ -32,7 +32,7 @@ import re
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -100,7 +100,7 @@ def _date(s):
         return timezone.now()
     try:
         if isinstance(s, (int, float)):  # Lever: ms since epoch
-            return datetime.fromtimestamp(s / 1000, tz=timezone.utc)
+            return datetime.fromtimestamp(s / 1000, tz=dt_timezone.utc)
         d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
         return d if d.tzinfo else timezone.make_aware(d)
     except (ValueError, OSError):

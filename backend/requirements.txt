@@ -12,5 +12,5 @@ argon2-cffi>=23.1
 gunicorn>=22.0
 psycopg[binary]>=3.1
 whitenoise>=6.6
-django-unfold>=0.111,<1.0
+django-unfold>=0.90,<1.0  # 0.111+ needs Python 3.13; pip picks the newest one your Python supports
 beautifulsoup4>=4.12
