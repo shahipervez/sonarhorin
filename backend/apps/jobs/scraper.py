@@ -301,7 +301,7 @@ def auto_post_jobs(jobs_data):
                             "industry": industry,
                             "color": color,
                             "is_partner": False,
-                            "careers_url": item["apply_url"] or "",
+                            "careers_url": "",  # a LinkedIn job link is not the company's careers page
                         },
                     )
 

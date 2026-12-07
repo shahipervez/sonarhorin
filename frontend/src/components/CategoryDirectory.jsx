@@ -66,8 +66,8 @@ export default function CategoryDirectory({ L, kind = "job", active, division, e
         </button>
       )}
       <p className="cd-note">
-        {L ? "সংখ্যাগুলো আমাদের কাছে থাকা আসল, খোলা চাকরি — কোম্পানির নিজস্ব ক্যারিয়ার পেজ, NextJobz-এর পাবলিক জব লিস্ট এবং Himalayas ও Jobicy-র রিমোট জব API থেকে (প্রতিটা কার্ডে সোর্স লেখা থাকে)। ০ মানে এখন এই ক্যাটাগরিতে কিছু নেই; নিচের লিংকে Bdjobs/LinkedIn-এ দেখো।"
-          : "Counts are real open jobs we hold — from companies' own career pages, NextJobz's public job list and the Himalayas & Jobicy remote-job APIs (each card names its source). 0 means none right now — use the Bdjobs/LinkedIn links below."}
+        {L ? "সংখ্যাগুলো আমাদের কাছে থাকা আসল, খোলা চাকরি — LinkedIn, NextJobz ও কোম্পানির নিজস্ব ক্যারিয়ার পেজ থেকে প্রতি ঘণ্টায় নিজে থেকে আসে (প্রতিটা কার্ডে সোর্স লেখা থাকে)। শুধু সেই চাকরিগুলোই দেখাই যেগুলোতে সোনারহরিণ থেকেই আবেদন করা যায় — অন্য সাইটে যেতে হয় না। ০ মানে এখন এই ক্যাটাগরিতে কিছু নেই।"
+          : "Counts are real open jobs — pulled in automatically every hour from LinkedIn, NextJobz and companies' own career pages (each card names its source). We only list jobs you can apply to from Sonarhorin — no jumping to another job site. 0 means none right now."}
       </p>
     </section>
   );

@@ -567,8 +567,8 @@ function JobsBoard() {
             <b>{f.company
               ? (L ? "এই কোম্পানির এখন কোনো ফ্রেশার সার্কুলার নেই।" : "This company has no open fresher roles right now.")
               : (L ? "এই ফিল্টারের সাথে এখন কোনো সার্কুলার নেই।" : "No jobs match these filters right now.")}</b>
-            <small>{L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় কোম্পানির পোর্টাল চেক করি। উপরের লিংক থেকে LinkedIn, Bdjobs, nextjobz-এও দেখে নিতে পারো।"
-              : "New openings appear here automatically — we check company career portals every hour. You can also look on LinkedIn, Bdjobs and nextjobz using the links above."}</small>
+            <small>{L ? "নতুন সার্কুলার এলেই এখানে চলে আসবে — আমরা প্রতি ঘণ্টায় LinkedIn, NextJobz আর কোম্পানির পোর্টাল চেক করি, আর আবেদন সোনারহরিণ থেকেই হয়।"
+              : "New openings appear here automatically — we check LinkedIn, NextJobz and company career portals every hour, and you apply right here on Sonarhorin."}</small>
           </div>
         )}
       </div>

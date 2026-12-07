@@ -135,11 +135,25 @@ Jobs that disappear from the board are closed automatically.
 **Logos:** only real logos, downloaded from the company's own website (apple-touch-icon / site icon / favicon) or a
 URL an admin provides. If none is found, the UI shows the company name — nothing is drawn.
 
-**LinkedIn:** LinkedIn's User Agreement forbids automated scraping, and its official Job Posting API is for approved
-partners only. The old guest scraper (`scraper.py`) therefore stays **off**. If the site owner deliberately sets
-`ENABLE_LINKEDIN_GUEST_SCRAPER=1` it runs at most **once a day** — at their own risk (IP blocks, account bans, legal letters).
-The legal way to get the same jobs: most companies that post on LinkedIn also publish them on their own ATS/careers page —
-add that company here instead.
+**LinkedIn (v10, automatic):** `apps/jobs/linkedin.py` reads LinkedIn's public guest job pages every hour —
+every job in Bangladesh (new database: the past month, split by experience level; afterwards: everything posted in the
+last 24 h) plus remote jobs open to Bangladesh. For each new job it reads the job page once: description, seniority,
+employment type, closed or not, and the employer's own "Apply on company website" link. Requests go one at a time,
+~2.5 s apart, capped per run (`LINKEDIN_PAGES_PER_RUN`, `LINKEDIN_DETAILS_PER_RUN`), and a run stops at the first
+429/999 and continues next hour. LinkedIn's User Agreement doesn't allow automated collection — the owner chose to run
+it; `ENABLE_LINKEDIN_GUEST_SCRAPER=0` stops it.
+
+**Apply from Sonarhorin — never on LinkedIn / NextJobz (v10, `apps/jobs/apply_routes.py`):** every imported job gets the
+best route that ends at the employer:
+1. the post says "send your CV to hr@…" → **Email apply** from Sonarhorin (CV + tailored cover letter, replies go to the candidate);
+2. the company publishes a recruiting inbox (hr@ / career@ / jobs@ / recruitment@ … on its **own** domain) on its website →
+   **Email apply**. Looked up automatically for companies whose jobs have no route yet (`INBOX_LOOKUPS_PER_RUN`, robots.txt
+   respected, each company once a month); the page it came from is saved in *Company → apply email source*;
+3. the employer's own application page (LinkedIn's "Apply on company website") → Sonarhorin prepares everything and the
+   candidate submits on the company's page.
+Jobs whose only way to apply is a job board's own page (LinkedIn Easy Apply, a NextJobz post without an e-mail, Himalayas /
+Jobicy remote jobs — their terms require their own Apply link) stay in the database but are **not listed** until a route
+is found; `SHOW_AGGREGATOR_ONLY_JOBS=1` lists them anyway. Auto-apply picks up every e-mail-route job automatically.
 
 **Live dashboard:** `/me` polls `GET /api/jobs/live/` every 15 s — new jobs, internships, application status, network,
 pitch and import status show up without reloading.

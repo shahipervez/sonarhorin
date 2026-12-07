@@ -13,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Company, Job, JobApplication
+from .models import Company, JobApplication
 
 STATUS_LABEL = dict(JobApplication.STATUS)
 
@@ -32,7 +32,8 @@ def _job(request, j):
 def build_live(request):
     u, now = request.user, timezone.now()
     day = now - timedelta(hours=24)
-    jobs = Job.objects.filter(is_active=True)
+    from .views import open_jobs
+    jobs = open_jobs().order_by()
     agg = jobs.aggregate(total=Count("id"), today=Count("id", filter=Q(posted_at__gte=day)),
                          interns=Count("id", filter=Q(job_type="internship")),
                          interns_today=Count("id", filter=Q(job_type="internship", posted_at__gte=day)),

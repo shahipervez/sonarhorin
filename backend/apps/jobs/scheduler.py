@@ -58,10 +58,11 @@ def _worker_loop():
             else:
                 _company_upkeep()
                 boards = import_all() + _feeds() + _nextjobz() + _remote_boards()
+            boards += _linkedin()
+            boards += _inboxes()
             boards.append(_close_stale())
             stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                      "closed": sum(b["closed"] for b in boards), "boards": boards}
-            _maybe_linkedin(stats)
             _LAST_RUN = timezone.now()
             _LAST_STATS = stats
             log.info("Job import cycle finished: %d created, %d updated, %d closed.", stats["created"], stats["updated"], stats["closed"])
@@ -146,6 +147,26 @@ def _remote_boards():
         return []
 
 
+def _linkedin():
+    """Every LinkedIn job in Bangladesh + remote jobs open to Bangladesh (apps/jobs/linkedin.py), hourly."""
+    try:
+        from apps.jobs.linkedin import import_linkedin
+        return [import_linkedin()]
+    except Exception as e:
+        log.error("LinkedIn import failed: %s", e)
+        return []
+
+
+def _inboxes():
+    """Jobs with no direct route yet: look for the company's recruiting inbox on its own site (apply_routes.py)."""
+    try:
+        from apps.jobs.apply_routes import fill_company_inboxes
+        return [fill_company_inboxes(limit=int(os.environ.get("INBOX_LOOKUPS_PER_RUN", "30")))]
+    except Exception as e:
+        log.error("company inbox lookup failed: %s", e)
+        return []
+
+
 def _maybe_linkedin(stats, force=False, **kw):
     """Automatically collect latest live Bangladesh jobs and fresh vacancies."""
     global _LAST_LINKEDIN
@@ -205,7 +226,13 @@ def trigger_immediate_scrape(queries=None, limit=8, fetch_details=False):
         boards = import_all() + _feeds()
         stats = {"created": sum(b["created"] for b in boards), "updated": sum(b["updated"] for b in boards),
                  "closed": sum(b["closed"] for b in boards), "boards": boards}
-        _maybe_linkedin(stats, force=True, queries=queries, limit=limit, fetch_details=fetch_details)
+        if queries:
+            _maybe_linkedin(stats, force=True, queries=queries, limit=limit, fetch_details=fetch_details)
+        else:
+            for b in _linkedin() + _inboxes():
+                boards.append(b)
+                for k in ("created", "updated", "closed"):
+                    stats[k] += b.get(k, 0)
         _LAST_RUN = timezone.now()
         _LAST_STATS = stats
         return stats

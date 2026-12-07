@@ -347,5 +347,9 @@ class BangladeshFirstTests(TestCase):
         s = import_himalayas(fetch=lambda u, **k: (200, {"jobs": [row, ww], "nextCursor": ""}), sleep=lambda s: None)
         self.assertEqual(s["created"], 1)  # US-only skipped even though the site has < 10,000 jobs
         Job.objects.create(company=c, title="Officer, Dhaka", location="Dhaka")
-        titles = [j["title"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
+        with mock.patch.dict(os.environ, {"SHOW_AGGREGATOR_ONLY_JOBS": "1"}):
+            titles = [j["title"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
         self.assertEqual(titles, ["Officer, Dhaka", "Worldwide Support"])
+        # by default a job you could only apply to on Himalayas isn't listed (Apply must stay on Sonarhorin)
+        titles = [j["title"] for j in APIClient().get("/api/jobs/").json()["jobs"]]
+        self.assertEqual(titles, ["Officer, Dhaka"])
